@@ -25,6 +25,8 @@ Existing translators produce a separate Chinese copy of a note. Parallel Reader 
    - **Anthropic Claude** or **Google Gemini** — both support the vision mode used by PDF import.
 3. Optional: set the **page marker preset** matching how your sources mark pages, and point the **glossary file** at an existing note.
 
+The interface is bilingual — **Interface language** offers 中文 / English / both side by side / follow Obsidian's locale. 界面支持中英文切换（设置最顶部「界面语言」：中文 / English / 双语同显 / 跟随 Obsidian）。Use the **Test** buttons next to the model fields to verify provider, key and model before translating.
+
 ## Usage
 
 | Command | What it does |
