@@ -213,6 +213,15 @@
   margin-right: var(--size-2-2);
 }
 
+.parallel-reader-popup .parallel-reader-popup-sense-pick {
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+
+.parallel-reader-popup .parallel-reader-popup-sense-pick:hover {
+  background: var(--background-modifier-hover);
+}
+
 .parallel-reader-popup .parallel-reader-popup-example {
   margin: var(--size-2-2) 0;
   padding-left: var(--size-4-2);

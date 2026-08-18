@@ -146,9 +146,15 @@ export class SelectionPopupManager {
       head.createSpan({ cls: "parallel-reader-popup-term", text: result.term || text });
       if (result.phonetic) head.createSpan({ cls: "parallel-reader-popup-phonetic", text: result.phonetic });
       for (const sense of result.senses.slice(0, 5)) {
-        const line = popup.createDiv({ cls: "parallel-reader-popup-sense" });
+        const line = popup.createDiv({
+          cls: "parallel-reader-popup-sense parallel-reader-popup-sense-pick",
+          attr: { title: L("Click to save this as the term's translation", "点击将此义项存为术语译法") },
+        });
         if (sense.pos) line.createSpan({ cls: "pos", text: sense.pos });
         line.createSpan({ text: sense.def });
+        line.onclick = () => {
+          this.renderMappingInput(popup, text, anchorRect, result, sense.def);
+        };
       }
       for (const ex of (result.examples ?? []).slice(0, 2)) {
         const box = popup.createDiv({ cls: "parallel-reader-popup-example" });
@@ -185,8 +191,14 @@ export class SelectionPopupManager {
     }
   }
 
-  private renderMappingInput(popup: HTMLElement, term: string, anchorRect: DOMRect, result: LookupResult): void {
-    const suggestion = result.kind === "dict" ? result.senses[0]?.def ?? "" : result.text;
+  private renderMappingInput(
+    popup: HTMLElement,
+    term: string,
+    anchorRect: DOMRect,
+    result: LookupResult,
+    prefill?: string
+  ): void {
+    const suggestion = prefill ?? (result.kind === "dict" ? result.senses[0]?.def ?? "" : result.text);
     popup.empty();
     const input = popup.createEl("input", { type: "text", attr: { placeholder: L(`Translation for "${term}"`, `"${term}" 的译文`) } });
     input.value = suggestion.split(/[;；,，]/)[0]?.trim() ?? "";
