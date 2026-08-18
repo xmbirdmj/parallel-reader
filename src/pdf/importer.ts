@@ -79,7 +79,7 @@ export async function importPdf(
   try {
     pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data), worker }).promise;
   } catch (e) {
-    (worker as PdfWorkerLike).destroy();
+    worker.destroy();
     throw e;
   }
   const total = pdf.numPages;
@@ -232,10 +232,10 @@ export async function importPdf(
       };
     }
     await storeManager.save(mdFile, store);
-    (worker as PdfWorkerLike).destroy();
+    worker.destroy();
     return { mdFile, store };
   }
-  (worker as PdfWorkerLike).destroy();
+  worker.destroy();
   return { mdFile };
 }
 
@@ -253,18 +253,18 @@ export async function retryPdfPage(
   try {
     pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data), worker }).promise;
   } catch (e) {
-    (worker as PdfWorkerLike).destroy();
+    worker.destroy();
     throw e;
   }
   if (pageNo < 1 || pageNo > pdf.numPages) {
     new Notice(`Page ${pageNo} is out of range (1–${pdf.numPages}).`);
-    (worker as PdfWorkerLike).destroy();
+    worker.destroy();
     return false;
   }
   const page = await pdf.getPage(pageNo);
   const base64 = await renderPagePng(page, plugin.settings.pdfImageScale);
   page.cleanup();
-  (worker as PdfWorkerLike).destroy();
+  worker.destroy();
 
   const engine = plugin.getEngine();
   const glossary = await loadGlossary(app, plugin.settings.glossaryPath, null, "");

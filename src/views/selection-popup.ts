@@ -88,8 +88,10 @@ export class SelectionPopupManager {
 
     const icon = doc.body.createDiv({ cls: "pagesync-translate-selbtn" });
     setIcon(icon, "languages");
-    icon.style.left = `${Math.max(8, rect.left + rect.width / 2 - 14)}px`;
-    icon.style.top = `${Math.max(8, rect.bottom + 6)}px`;
+    icon.setCssStyles({
+      left: `${Math.max(8, rect.left + rect.width / 2 - 14)}px`,
+      top: `${Math.max(8, rect.bottom + 6)}px`,
+    });
     icon.onclick = () => {
       this.lastSelection = text;
       this.showPopup(text, rect, doc);
@@ -161,16 +163,14 @@ export class SelectionPopupManager {
 
   private positionPopup(popup: HTMLElement, anchorRect: DOMRect, doc: Document): void {
     const win = doc.defaultView ?? window;
-    popup.style.visibility = "hidden";
+    popup.setCssStyles({ visibility: "hidden" });
     win.setTimeout(() => {
       const r = popup.getBoundingClientRect();
       let left = Math.min(anchorRect.left, win.innerWidth - r.width - 16);
       left = Math.max(8, left);
       let top = anchorRect.bottom + 8;
       if (top + r.height > win.innerHeight - 8) top = Math.max(8, anchorRect.top - r.height - 8);
-      popup.style.left = `${left}px`;
-      popup.style.top = `${top}px`;
-      popup.style.visibility = "";
+      popup.setCssStyles({ left: `${left}px`, top: `${top}px`, visibility: "" });
     }, 0);
   }
 

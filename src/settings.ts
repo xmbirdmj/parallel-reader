@@ -116,7 +116,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "PageSync Translate" });
+    new Setting(containerEl).setName("PageSync Translate").setHeading();
 
     this.renderLanguageSection(containerEl);
     this.renderEngineSection(containerEl);
@@ -129,7 +129,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderLanguageSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Interface language", "界面语言") });
+    new Setting(el).setName(L("Interface language", "界面语言")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)
@@ -159,7 +159,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderEngineSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Translation engine", "翻译引擎") });
+    new Setting(el).setName(L("Translation engine", "翻译引擎")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)
@@ -311,7 +311,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderQueueSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Background translation", "后台翻译") });
+    new Setting(el).setName(L("Background translation", "后台翻译")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)
@@ -372,7 +372,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderMarkerSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Page markers", "页码标记") });
+    new Setting(el).setName(L("Page markers", "页码标记")).setHeading();
     const s = this.plugin.settings;
 
     const presetNames: Record<string, string> = {};
@@ -408,7 +408,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderGlossarySection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Glossary", "术语表") });
+    new Setting(el).setName(L("Glossary", "术语表")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)
@@ -440,7 +440,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
       html: ["HTML tags", "HTML 标签"],
       url: ["Bare URLs", "裸链接"],
     };
-    el.createEl("h4", { text: L("Protected structures (masked during translation)", "翻译时掩码保护的结构") });
+    new Setting(el).setName(L("Protected structures (masked during translation)", "翻译时掩码保护的结构")).setHeading();
     for (const target of MASK_TARGETS) {
       new Setting(el)
         .setName(target)
@@ -458,7 +458,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderPresentationSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Reading view", "阅读视图") });
+    new Setting(el).setName(L("Reading view", "阅读视图")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)
@@ -512,7 +512,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
         })
       );
 
-    el.createEl("h4", { text: L("Reader appearance", "阅读外观") });
+    new Setting(el).setName(L("Reader appearance", "阅读外观")).setHeading();
     new Setting(el)
       .setName(L("Font size", "字体大小"))
       .addSlider((sl) =>
@@ -563,7 +563,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderPdfSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("PDF import", "PDF 导入") });
+    new Setting(el).setName(L("PDF import", "PDF 导入")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)
@@ -604,7 +604,7 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   }
 
   private renderStorageSection(el: HTMLElement): void {
-    el.createEl("h3", { text: L("Storage", "存储") });
+    new Setting(el).setName(L("Storage", "存储")).setHeading();
     const s = this.plugin.settings;
 
     new Setting(el)

@@ -851,12 +851,12 @@ class QueueModal extends Modal {
 
     const failures = this.plugin.queueFailures;
     if (failures.length === 0) return;
-    contentEl.createEl("h3", {
-      text: L(
+    new Setting(contentEl).setName(
+      L(
         `Failed blocks (${failures.reduce((n, f) => n + f.indexes.length, 0)})`,
         `失败段落（${failures.reduce((n, f) => n + f.indexes.length, 0)}）`
-      ),
-    });
+      )
+    ).setHeading();
     const list = contentEl.createDiv({ cls: "pagesync-translate-modal-list" });
     for (const f of failures.slice(0, 30)) {
       const item = list.createDiv({ cls: "pagesync-translate-failed-item" });

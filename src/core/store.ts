@@ -55,12 +55,13 @@ export class TranslationStore {
     pageMarkerPreset: string
   ): Promise<TranslationStoreData> {
     const existing = await this.load(sourceFile);
-    const sameEngine =
+    const sameEngine = Boolean(
       existing &&
       existing.engine === engine &&
       existing.model === model &&
       existing.glossaryHash === glossaryHash &&
-      existing.pageMarkerPreset === pageMarkerPreset;
+      existing.pageMarkerPreset === pageMarkerPreset
+    );
     return {
       sourcePath: sourceFile.path,
       engine,
@@ -71,7 +72,7 @@ export class TranslationStore {
       // or the block pipeline's page-mode guard stops working.
       mode: existing?.mode,
       pdfPath: existing?.pdfPath,
-      blocks: sameEngine ? existing!.blocks : {},
+      blocks: sameEngine && existing ? existing.blocks : {},
     };
   }
 

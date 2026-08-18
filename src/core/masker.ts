@@ -23,14 +23,9 @@ interface MaskPattern {
 }
 
 // Order matters: earlier patterns protect spans later patterns would corrupt.
+// Fenced code blocks are handled separately in maskText (no lookbehind —
+// unsupported on iOS < 16.4).
 const PATTERNS: MaskPattern[] = [
-  // Fenced code blocks, incl. ~~~ fences and indented fences inside lists.
-  // Lookbehind keeps the preceding newline out of the masked span.
-  {
-    tag: "C",
-    target: "code",
-    regex: /(?<=\n|^)[ \t]*(```+|~~~+)[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*(?=\n|$)/g,
-  },
   // Inline code (after fences are gone).
   { tag: "c", target: "code", regex: /`[^`\n]+`/g },
   // Display math: $$ ... $$ possibly across lines.
@@ -75,8 +70,24 @@ function looksLikeInlineMath(inner: string, before: string, after: string): bool
 export function maskText(text: string, targets: MaskTarget[]): MaskResult {
   const enabled = new Set(targets);
   const map = new Map<string, string>();
-  let counters = new Map<string, number>();
+  const counters = new Map<string, number>();
   let out = text;
+
+  // Fenced code blocks, incl. ~~~ fences and indented fences inside lists.
+  // The leading newline/anchor is captured (not lookbehind — iOS < 16.4) and
+  // kept outside the token so paragraphs stay on their own lines.
+  if (enabled.has("code")) {
+    out = out.replace(
+      /(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g,
+      (match: string, lead: string) => {
+        const idx = counters.get("C") ?? 0;
+        counters.set("C", idx + 1);
+        const token = `⟦C${idx}⟧`;
+        map.set(token, match.slice(lead.length));
+        return lead + token;
+      }
+    );
+  }
 
   for (const pattern of PATTERNS) {
     if (!enabled.has(pattern.target)) continue;

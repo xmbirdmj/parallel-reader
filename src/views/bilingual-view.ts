@@ -338,8 +338,8 @@ export class BilingualView extends ItemView {
       this.pageNavText.value = this.currentPageLabel();
       this.pageNavText.placeholder = L("page #", "页码");
       this.pageNavText.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          const n = parseInt(this.pageNavText!.value, 10);
+        if (e.key === "Enter" && this.pageNavText) {
+          const n = parseInt(this.pageNavText.value, 10);
           if (!Number.isNaN(n)) this.gotoPageNo(n);
         }
       });
