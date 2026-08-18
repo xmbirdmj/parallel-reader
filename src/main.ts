@@ -129,7 +129,9 @@ export class ParallelReaderPlugin extends Plugin {
         if (!checking) new PageJumpModal(this.app, view).open();
         return true;
       },
-    });    this.addCommand({
+    });
+
+    this.addCommand({
       id: "export-bilingual",
       name: "Export interleaved bilingual document",
       checkCallback: (checking) => {
@@ -772,3 +774,5 @@ class PdfPickModal extends FuzzySuggestModal<TFile> {
     this.onPick(f);
   }
 }
+
+export default ParallelReaderPlugin;
