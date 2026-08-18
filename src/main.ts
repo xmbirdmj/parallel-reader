@@ -876,10 +876,16 @@ class PdfImportModal extends Modal {
               },
               async (pages, m) => {
                 if (m !== "vision") return true; // text mode spends nothing at import time
+                // The modal's own onClose handles Escape (undecided → cancel);
+                // overriding it here made even "Start" resolve to false.
                 return await new Promise<boolean>((resolve) => {
-                  const est = new PdfEstimateModal(this.app, file.basename, pages, () => resolve(true), () => resolve(false));
-                  est.onClose = () => resolve(false);
-                  est.open();
+                  new PdfEstimateModal(
+                    this.app,
+                    file.basename,
+                    pages,
+                    () => resolve(true),
+                    () => resolve(false)
+                  ).open();
                 });
               }
             );
@@ -955,16 +961,16 @@ class PdfEstimateModal extends Modal {
         b.setButtonText(L("Start import", "开始导入")).setCta().onClick(() => {
           if (this.decided) return;
           this.decided = true;
-          this.close();
           this.onStart();
+          this.close();
         })
       )
       .addButton((b) =>
         b.setButtonText(L("Cancel", "取消")).onClick(() => {
           if (this.decided) return;
           this.decided = true;
-          this.close();
           this.onCancel();
+          this.close();
         })
       );
   }
