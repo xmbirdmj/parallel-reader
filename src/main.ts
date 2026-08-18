@@ -268,6 +268,11 @@ export class ParallelReaderPlugin extends Plugin {
 
   async activateBilingualView(file?: TFile): Promise<void> {
     const target = file ?? this.app.workspace.getActiveFile();
+    if (target && target.extension === "pdf") {
+      // Reading a PDF: jump straight into the import-and-translate flow.
+      new PdfImportModal(this.app, this, target).open();
+      return;
+    }
     if (!target || target.extension !== "md") {
       new Notice("Open a markdown note first.");
       return;
@@ -663,30 +668,35 @@ class QueueModal extends Modal {
 
 class PdfImportModal extends Modal {
   private mode: PdfMode | "ask" = "ask";
-  private pdfPath = "";
+  private pdfPath: string;
 
   constructor(
-    app: Plugin["app"],
-    private readonly plugin: ParallelReaderPlugin
+    app: App,
+    private readonly plugin: ParallelReaderPlugin,
+    prefillFile?: TFile
   ) {
     super(app);
+    this.pdfPath = prefillFile?.path ?? "";
   }
 
   onOpen(): void {
     this.titleEl.setText("Import PDF and translate");
     const { contentEl } = this;
 
+    let pathInput: HTMLInputElement | null = null;
     new Setting(contentEl)
       .setName("PDF file")
       .addText((t) => {
         t.setPlaceholder("path/to/book.pdf");
+        if (this.pdfPath) t.setValue(this.pdfPath);
+        pathInput = t.inputEl;
         t.onChange((v) => (this.pdfPath = v.trim()));
       })
       .addExtraButton((b) =>
         b.setIcon("file-search").setTooltip("Browse").onClick(() => {
           new PdfPickModal(this.app, (f) => {
             this.pdfPath = f.path;
-            this.onOpenRefresh();
+            if (pathInput) pathInput.value = f.path;
           }).open();
         })
       );
@@ -745,11 +755,6 @@ class PdfImportModal extends Modal {
           }
         })
     );
-  }
-
-  private onOpenRefresh(): void {
-    const input = this.contentEl.querySelector("input");
-    if (input instanceof HTMLInputElement && this.pdfPath) input.value = this.pdfPath;
   }
 }
 
