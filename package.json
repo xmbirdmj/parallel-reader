@@ -15,7 +15,7 @@
     "translation",
     "bilingual"
   ],
-  "author": "",
+  "author": "birdmj",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^22.10.0",

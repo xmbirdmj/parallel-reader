@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "minAppVersion": "1.5.0",
   "description": "Translate books and papers into Chinese with page-aligned bilingual side-by-side reading, formula-safe LaTeX handling, and glossary control.",
-  "author": "wudi",
+  "author": "birdmj",
+  "authorUrl": "https://github.com/birdmj",
   "isDesktopOnly": false
 }
