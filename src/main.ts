@@ -171,7 +171,7 @@ export class ParallelReaderPlugin extends Plugin {
         const view = this.getActiveBilingualView();
         const file = view?.file ?? this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
-        if (!checking) void this.exportForFile(file);
+        if (!checking) this.openExportDialog(file);
         return true;
       },
     });
@@ -517,7 +517,7 @@ export class ParallelReaderPlugin extends Plugin {
 
   // ============ export / glossary / misc ============
 
-  async exportForFile(file: TFile): Promise<void> {
+  async exportForFile(file: TFile, mode: "interleaved" | "translation-only" = "interleaved"): Promise<void> {
     const content = await this.app.vault.read(file);
     const markerRegex = resolvePageMarkerRegex(
       this.settings.pageMarkerPreset,
@@ -529,7 +529,12 @@ export class ParallelReaderPlugin extends Plugin {
       new Notice(L("No translation cache for this note. Translate it first.", "此笔记没有翻译缓存，请先翻译。"));
       return;
     }
-    await exportBilingualDoc(this.app, doc, store, DEFAULT_EXPORT_OPTIONS);
+    await exportBilingualDoc(this.app, doc, store, { ...DEFAULT_EXPORT_OPTIONS, mode });
+  }
+
+  /** Ask which export format to produce, then export. */
+  openExportDialog(file: TFile): void {
+    new ExportPickModal(this.app, this, file).open();
   }
 
   openGlossaryFile(): void {
@@ -1076,6 +1081,39 @@ class PdfEstimateModal extends Modal {
   onClose(): void {
     super.onClose();
     if (!this.decided) this.onCancel();
+  }
+}
+
+/** Choose between interleaved and translation-only export. */
+class ExportPickModal extends Modal {
+  constructor(
+    app: App,
+    private readonly plugin: ParallelReaderPlugin,
+    private readonly file: TFile
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.titleEl.setText(L("Export bilingual document", "导出双语文档"));
+    new Setting(this.contentEl)
+      .setName(L("Original + translation (interleaved)", "原文 + 译文（交错双语）"))
+      .setDesc(L("Each original paragraph quoted above its translation.", "每段原文以引用样式置于译文上方。"))
+      .addButton((b) =>
+        b.setButtonText(L("Export", "导出")).setCta().onClick(() => {
+          this.close();
+          void this.plugin.exportForFile(this.file, "interleaved");
+        })
+      );
+    new Setting(this.contentEl)
+      .setName(L("Translation only", "仅译文"))
+      .setDesc(L("A clean translated copy; formulas and code kept as-is.", "纯译文副本；公式与代码原样保留。"))
+      .addButton((b) =>
+        b.setButtonText(L("Export", "导出")).onClick(() => {
+          this.close();
+          void this.plugin.exportForFile(this.file, "translation-only");
+        })
+      );
   }
 }
 

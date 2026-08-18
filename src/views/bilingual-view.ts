@@ -222,8 +222,8 @@ export class BilingualView extends ItemView {
       this.renderToolbar();
     });
 
-    iconBtn("file-output", L("Export interleaved bilingual document", "导出交错双语文档"), () => {
-      if (this.file) void this.plugin.exportForFile(this.file);
+    iconBtn("file-output", L("Export bilingual document", "导出双语文档"), () => {
+      if (this.file) this.plugin.openExportDialog(this.file);
     });
 
     if (this.doc.hasPageMarkers) {
