@@ -67,6 +67,10 @@ export class TranslationStore {
       model,
       glossaryHash,
       pageMarkerPreset,
+      // Page-mode metadata (PDF vision imports) must survive re-initialization,
+      // or the block pipeline's page-mode guard stops working.
+      mode: existing?.mode,
+      pdfPath: existing?.pdfPath,
       blocks: sameEngine ? existing!.blocks : {},
     };
   }

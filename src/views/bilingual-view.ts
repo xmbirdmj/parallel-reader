@@ -258,14 +258,19 @@ export class BilingualView extends ItemView {
           if (this.file) void this.plugin.retryFailedPdfPages(this.file);
         };
       }
-    }
-
-    const translateBtn = tb.createEl("button", { text: this.pagedMode ? L("Translate page", "翻译本页") : L("Translate", "翻译"), cls: "mod-cta" });
-    translateBtn.onclick = () => {
-      void this.plugin.translateFileInteractive(this.file!, {
-        pageNo: this.pagedMode ? this.currentPageNumber() : undefined,
+    } else {
+      // Block-granular document: normal translate button. (Page-mode docs are
+      // translated at import time; the button must not start a block run.)
+      const translateBtn = tb.createEl("button", {
+        text: this.pagedMode ? L("Translate page", "翻译本页") : L("Translate", "翻译"),
+        cls: "mod-cta",
       });
-    };
+      translateBtn.onclick = () => {
+        void this.plugin.translateFileInteractive(this.file!, {
+          pageNo: this.pagedMode ? this.currentPageNumber() : undefined,
+        });
+      };
+    }
   }
 
   private currentPageLabel(): string {

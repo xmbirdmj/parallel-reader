@@ -235,6 +235,19 @@ export class ParallelReaderPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "queue-stop",
+      name: L("Stop translation queue", "停止翻译队列"),
+      checkCallback: (checking) => {
+        if (!this.queueRunning) return false;
+        if (!checking) {
+          this.requestQueueStop();
+          new Notice(L("Stopping after in-flight batches…", "将在处理中的批次完成后停止…"));
+        }
+        return true;
+      },
+    });
+
+    this.addCommand({
       id: "queue-show",
       name: L("Show translation queue and retry failures", "显示翻译队列并重试失败段落"),
       callback: () => new QueueModal(this.app, this).open(),
