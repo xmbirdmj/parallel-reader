@@ -872,6 +872,10 @@ class PdfEstimateModal extends Modal {
       cls: "parallel-reader-progress",
       text: "Cost = tokens × your model's price (check the provider's pricing page). Cancel here and nothing is spent.",
     });
+    this.contentEl.createEl("p", {
+      cls: "parallel-reader-progress",
+      text: "The import runs in the background — keep using Obsidian as usual. Progress appears in the bottom-right status bar (“Parallel Reader: … page N/total”); you can stop anytime with the “Stop PDF import” command (a stopped import saves nothing).",
+    });
     new Setting(this.contentEl)
       .addButton((b) =>
         b.setButtonText("Start import").setCta().onClick(() => {
