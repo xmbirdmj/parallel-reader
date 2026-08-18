@@ -222,6 +222,10 @@ export class BilingualView extends ItemView {
       this.renderToolbar();
     });
 
+    iconBtn("file-output", L("Export interleaved bilingual document", "导出交错双语文档"), () => {
+      if (this.file) void this.plugin.exportForFile(this.file);
+    });
+
     if (this.doc.hasPageMarkers) {
       const prev = tb.createEl("button", { text: "◀", cls: "clickable-icon" });
       prev.setAttribute("aria-label", L("Previous page", "上一页"));

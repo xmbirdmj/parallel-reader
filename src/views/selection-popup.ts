@@ -38,8 +38,8 @@ export class SelectionPopupManager {
     if (!text || text.length > 4000) return null;
     const anchor = sel.anchorNode;
     const el = anchor instanceof Element ? anchor : anchor?.parentElement ?? null;
-    // Only inside markdown content (edit or reading view), not our own UI.
-    if (!el?.closest(".markdown-source-view, .markdown-reading-view")) return null;
+    // Markdown content (edit/reading view) and our bilingual view panes.
+    if (!el?.closest(".markdown-source-view, .markdown-reading-view, .parallel-reader-view")) return null;
     return text;
   }
 

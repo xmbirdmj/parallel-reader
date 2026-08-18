@@ -167,7 +167,9 @@ export class ParallelReaderPlugin extends Plugin {
       id: "export-bilingual",
       name: L("Export interleaved bilingual document", "导出交错双语文档"),
       checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
+        // Prefer the bilingual view's document when it is focused.
+        const view = this.getActiveBilingualView();
+        const file = view?.file ?? this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
         if (!checking) void this.exportForFile(file);
         return true;
