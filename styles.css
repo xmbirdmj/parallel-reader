@@ -45,6 +45,10 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: var(--size-4-4) var(--size-4-4) 40vh;
+  /* Obsidian disables text selection in custom views; re-enable so
+     selection translation works in both panes. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .parallel-reader-body:not(.is-vertical) .parallel-reader-pane:first-child {

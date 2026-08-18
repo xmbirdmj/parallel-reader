@@ -37,6 +37,7 @@ The interface is bilingual — **Interface language** offers 中文 / English / 
 | Translate selection | Popup dictionary / sentence translation |
 | Jump to page | Go to an original page number |
 | Export interleaved bilingual document | Write a `… 双语对照.md` file |
+| Export (translation only) | Pick "Translation only" in the export dialog for a clean `… 译文.md` copy |
 | Import PDF and translate | Page-marked markdown from a PDF (text or vision) |
 | Pause / resume translation queue | Control a running job |
 | Show translation queue and retry failures | Inspect and retry failed blocks |
