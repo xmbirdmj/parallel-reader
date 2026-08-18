@@ -8,11 +8,15 @@ import { L } from "../i18n";
 /**
  * Selection translation: floating icon on text selection, popup with
  * dictionary/translation results, and one-click glossary actions.
+ *
+ * Obsidian popout windows each have their own document — listeners and popup
+ * elements must attach to the document the selection lives in.
  */
 export class SelectionPopupManager {
   private iconEl: HTMLElement | null = null;
   private popupEl: HTMLElement | null = null;
   private lastSelection = "";
+  private cleanups: Array<() => void> = [];
 
   constructor(
     private readonly app: App,
@@ -20,19 +24,49 @@ export class SelectionPopupManager {
   ) {}
 
   register(): void {
-    this.plugin.registerDomEvent(document, "mouseup", (evt: MouseEvent) => {
-      if (!this.plugin.settings.popupAutoShowIcon) return;
-      const target = evt.target as HTMLElement | null;
-      if (target?.closest(".parallel-reader-popup, .parallel-reader-selbtn")) return;
-      window.setTimeout(() => this.maybeShowIcon(), 10);
-    });
-    this.plugin.registerDomEvent(document, "keydown", (evt: KeyboardEvent) => {
-      if (evt.key === "Escape") this.dismiss();
+    this.bindDocument(document);
+    this.plugin.registerEvent(
+      this.app.workspace.on("window-open", (win) => {
+        if (win) this.bindDocument(win.doc);
+      })
+    );
+    this.plugin.registerEvent(
+      this.app.workspace.on("window-close", (win) => {
+        if (win) this.unbindDocument(win.doc);
+      })
+    );
+    // Final cleanup on plugin unload.
+    this.plugin.register(() => {
+      for (const fn of this.cleanups) fn();
+      this.cleanups = [];
+      this.dismiss();
     });
   }
 
-  private currentSelectionText(): string | null {
-    const sel = window.getSelection();
+  private bindDocument(doc: Document): void {
+    const onMouseUp = () => {
+      if (!this.plugin.settings.popupAutoShowIcon) return;
+      window.setTimeout(() => this.maybeShowIcon(doc), 10);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") this.dismiss();
+    };
+    doc.addEventListener("mouseup", onMouseUp);
+    doc.addEventListener("keydown", onKeyDown);
+    this.cleanups.push(() => {
+      doc.removeEventListener("mouseup", onMouseUp);
+      doc.removeEventListener("keydown", onKeyDown);
+    });
+  }
+
+  private unbindDocument(doc: Document): void {
+    // Listeners die with the window; just forget elements living in it.
+    if (this.iconEl?.ownerDocument === doc) this.iconEl = null;
+    if (this.popupEl?.ownerDocument === doc) this.popupEl = null;
+  }
+
+  private currentSelectionText(doc: Document): string | null {
+    const sel = doc.getSelection();
     if (!sel || sel.isCollapsed) return null;
     const text = sel.toString().trim();
     if (!text || text.length > 4000) return null;
@@ -43,41 +77,43 @@ export class SelectionPopupManager {
     return text;
   }
 
-  private maybeShowIcon(): void {
+  private maybeShowIcon(doc: Document): void {
     this.removeIcon();
-    const text = this.currentSelectionText();
+    const text = this.currentSelectionText(doc);
     if (!text) return;
-    const sel = window.getSelection();
+    const sel = doc.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return;
 
-    const icon = document.body.createDiv({ cls: "parallel-reader-selbtn" });
+    const icon = doc.body.createDiv({ cls: "parallel-reader-selbtn" });
     setIcon(icon, "languages");
     icon.style.left = `${Math.max(8, rect.left + rect.width / 2 - 14)}px`;
     icon.style.top = `${Math.max(8, rect.bottom + 6)}px`;
     icon.onclick = () => {
       this.lastSelection = text;
-      this.showPopup(text, rect);
+      this.showPopup(text, rect, doc);
       this.removeIcon();
     };
     this.iconEl = icon;
   }
 
-  /** Entry point for the command palette / hotkey. */
+  /** Entry point for the command palette / hotkey (focused window). */
   async translateSelectionCommand(): Promise<void> {
-    const text = this.currentSelectionText();
+    const doc =
+      (typeof activeDocument !== "undefined" && activeDocument) || document;
+    const text = this.currentSelectionText(doc);
     if (!text) {
       new Notice(L("Select some text first.", "请先选中一段文字。"));
       return;
     }
-    const sel = window.getSelection();
+    const sel = doc.getSelection();
     const rect =
       sel && sel.rangeCount > 0
         ? sel.getRangeAt(0).getBoundingClientRect()
-        : document.body.getBoundingClientRect();
+        : doc.body.getBoundingClientRect();
     this.lastSelection = text;
-    this.showPopup(text, rect);
+    this.showPopup(text, rect, doc);
   }
 
   private removeIcon(): void {
@@ -91,21 +127,21 @@ export class SelectionPopupManager {
     this.popupEl = null;
   }
 
-  private showPopup(text: string, anchorRect: DOMRect): void {
+  private showPopup(text: string, anchorRect: DOMRect, doc: Document): void {
     this.dismiss();
-    const popup = document.body.createDiv({ cls: "parallel-reader-popup is-loading" });
+    const popup = doc.body.createDiv({ cls: "parallel-reader-popup is-loading" });
     popup.setText(L("Translating…", "翻译中…"));
-    this.positionPopup(popup, anchorRect);
+    this.positionPopup(popup, anchorRect, doc);
     this.popupEl = popup;
 
-    // Click outside dismisses.
+    // Click outside dismisses (same window).
     const onDown = (e: MouseEvent) => {
       if (!(e.target as HTMLElement | null)?.closest(".parallel-reader-popup, .parallel-reader-selbtn")) {
         this.dismiss();
-        document.removeEventListener("mousedown", onDown, true);
+        doc.removeEventListener("mousedown", onDown, true);
       }
     };
-    document.addEventListener("mousedown", onDown, true);
+    doc.addEventListener("mousedown", onDown, true);
 
     void this.plugin
       .getEngine()
@@ -113,7 +149,7 @@ export class SelectionPopupManager {
       .then((result) => {
         if (this.popupEl !== popup) return;
         popup.removeClass("is-loading");
-        this.renderResult(popup, text, result, anchorRect);
+        this.renderResult(popup, text, result, anchorRect, doc);
       })
       .catch((e: Error) => {
         if (this.popupEl !== popup) return;
@@ -123,21 +159,28 @@ export class SelectionPopupManager {
       });
   }
 
-  private positionPopup(popup: HTMLElement, anchorRect: DOMRect): void {
+  private positionPopup(popup: HTMLElement, anchorRect: DOMRect, doc: Document): void {
+    const win = doc.defaultView ?? window;
     popup.style.visibility = "hidden";
-    window.setTimeout(() => {
+    win.setTimeout(() => {
       const r = popup.getBoundingClientRect();
-      let left = Math.min(anchorRect.left, window.innerWidth - r.width - 16);
+      let left = Math.min(anchorRect.left, win.innerWidth - r.width - 16);
       left = Math.max(8, left);
       let top = anchorRect.bottom + 8;
-      if (top + r.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - r.height - 8);
+      if (top + r.height > win.innerHeight - 8) top = Math.max(8, anchorRect.top - r.height - 8);
       popup.style.left = `${left}px`;
       popup.style.top = `${top}px`;
       popup.style.visibility = "";
     }, 0);
   }
 
-  private renderResult(popup: HTMLElement, text: string, result: LookupResult, anchorRect: DOMRect): void {
+  private renderResult(
+    popup: HTMLElement,
+    text: string,
+    result: LookupResult,
+    anchorRect: DOMRect,
+    doc: Document
+  ): void {
     popup.empty();
     const termLike = countWords(text) <= 3 && !/[.!?。！？]/.test(text);
 
@@ -153,7 +196,7 @@ export class SelectionPopupManager {
         if (sense.pos) line.createSpan({ cls: "pos", text: sense.pos });
         line.createSpan({ text: sense.def });
         line.onclick = () => {
-          this.renderMappingInput(popup, text, anchorRect, result, sense.def);
+          this.renderMappingInput(popup, text, anchorRect, result, sense.def, doc);
         };
       }
       for (const ex of (result.examples ?? []).slice(0, 2)) {
@@ -175,7 +218,7 @@ export class SelectionPopupManager {
       };
       const mapBtn = actions.createEl("button", { text: L("Translate this term as…", "此术语译为…") });
       mapBtn.onclick = () => {
-        this.renderMappingInput(popup, text, anchorRect, result);
+        this.renderMappingInput(popup, text, anchorRect, result, undefined, doc);
       };
     }
     const copyBtn = actions.createEl("button", { text: L("Copy", "复制") });
@@ -196,7 +239,8 @@ export class SelectionPopupManager {
     term: string,
     anchorRect: DOMRect,
     result: LookupResult,
-    prefill?: string
+    prefill: string | undefined,
+    doc: Document
   ): void {
     const suggestion = prefill ?? (result.kind === "dict" ? result.senses[0]?.def ?? "" : result.text);
     popup.empty();
@@ -216,7 +260,7 @@ export class SelectionPopupManager {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") save.click();
     });
-    this.positionPopup(popup, anchorRect);
+    this.positionPopup(popup, anchorRect, doc);
     input.focus();
   }
 }
