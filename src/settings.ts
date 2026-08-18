@@ -116,7 +116,6 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    new Setting(containerEl).setName("PageSync Translate").setHeading();
 
     this.renderLanguageSection(containerEl);
     this.renderEngineSection(containerEl);
