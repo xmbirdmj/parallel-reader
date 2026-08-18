@@ -100,6 +100,16 @@ Parallel Reader 面向在 Obsidian 中阅读英文书籍/论文的场景：
 - **PDF 导入**：文本模式快速提取；视觉模式逐页渲染成图像交给视觉模型，转录 LaTeX 公式并翻译，根治公式乱码
 - **双语导出**：生成"原文引用 + 译文"交错的双语笔记
 
+## Roadmap
+
+Planned for the next version (cost-focused):
+
+- **Smart hybrid PDF import** — free local text extraction for plain pages, vision only for math-heavy ones (50-80% cheaper, ~3× faster)
+- **Transcribe-only vision mode** — vision call returns the LaTeX transcription; translation goes through the cheaper text pipeline
+- **Glossary slimming & selective invalidation** — inject only terms present in each batch; glossary edits re-translate only affected paragraphs
+- **Usage dashboard** — per-document token accounting from engine responses
+- **Margin cropping** — trim PDF page whitespace before sending images
+
 ## License
 
 MIT
