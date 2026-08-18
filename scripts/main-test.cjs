@@ -18781,6 +18781,7 @@ var require_pdf = __commonJS({
 // node_modules/pdfjs-dist/build/pdf.worker.js
 var require_pdf_worker = __commonJS({
   "node_modules/pdfjs-dist/build/pdf.worker.js"(exports2, module2) {
+    var __prSaved = typeof globalThis !== "undefined" && globalThis.pdfjsWorker || void 0;
     (function webpackUniversalModuleDefinition(root, factory) {
       if (typeof exports2 === "object" && typeof module2 === "object")
         module2.exports = root.pdfjsWorker = factory();
@@ -76611,26 +76612,57 @@ ${baseOffset}
         })()
       );
     });
+    if (__prSaved === void 0) {
+      try {
+        delete globalThis.pdfjsWorker;
+      } catch (e) {
+        globalThis.pdfjsWorker = void 0;
+      }
+    } else {
+      globalThis.pdfjsWorker = __prSaved;
+    }
   }
 });
 
 // src/pdf/importer.ts
 var importer_exports = {};
 __export(importer_exports, {
+  cleanupPdfWorkerGlobal: () => cleanupPdfWorkerGlobal,
   importPdf: () => importPdf,
   preflightVision: () => preflightVision,
   retryPdfPage: () => retryPdfPage
 });
-function ensureWorker() {
-  if (workerReady) return;
-  globalThis.pdfjsWorker = pdfjsWorkerModule;
-  workerReady = true;
+function createScopedWorker() {
+  const g = globalThis;
+  const saved = g.pdfjsWorker;
+  g.pdfjsWorker = pdfjsWorkerModule;
+  ourGlobalHandler = pdfjsWorkerModule;
+  try {
+    const lib = pdfjsLib;
+    return new lib.PDFWorker({ name: "parallel-reader-pdf" });
+  } finally {
+    if (saved === void 0) delete g.pdfjsWorker;
+    else g.pdfjsWorker = saved;
+  }
+}
+function cleanupPdfWorkerGlobal() {
+  const g = globalThis;
+  if (ourGlobalHandler !== null && g.pdfjsWorker === ourGlobalHandler) {
+    delete g.pdfjsWorker;
+    ourGlobalHandler = null;
+  }
 }
 async function importPdf(app, plugin, pdfFile, mode2, onProgress, confirm) {
   var _a, _b, _c;
-  ensureWorker();
+  const worker2 = createScopedWorker();
   const data = await app.vault.readBinary(pdfFile);
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
+  let pdf;
+  try {
+    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data), worker: worker2 }).promise;
+  } catch (e) {
+    worker2.destroy();
+    throw e;
+  }
   const total = pdf.numPages;
   if (confirm && !await confirm(total, mode2)) {
     throw new EngineError(L("Import cancelled before start.", "\u5BFC\u5165\u5728\u5F00\u59CB\u524D\u5DF2\u53D6\u6D88\u3002"), void 0, false);
@@ -76754,21 +76786,31 @@ async function importPdf(app, plugin, pdfFile, mode2, onProgress, confirm) {
       };
     }
     await storeManager.save(mdFile, store);
+    worker2.destroy();
     return { mdFile, store };
   }
+  worker2.destroy();
   return { mdFile };
 }
 async function retryPdfPage(app, plugin, pdfFile, mdFile, pageNo) {
-  ensureWorker();
+  const worker2 = createScopedWorker();
   const data = await app.vault.readBinary(pdfFile);
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
+  let pdf;
+  try {
+    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data), worker: worker2 }).promise;
+  } catch (e) {
+    worker2.destroy();
+    throw e;
+  }
   if (pageNo < 1 || pageNo > pdf.numPages) {
     new import_obsidian9.Notice(`Page ${pageNo} is out of range (1\u2013${pdf.numPages}).`);
+    worker2.destroy();
     return false;
   }
   const page = await pdf.getPage(pageNo);
   const base64 = await renderPagePng(page, plugin.settings.pdfImageScale);
   page.cleanup();
+  worker2.destroy();
   const engine = plugin.getEngine();
   const glossary = await loadGlossary(app, plugin.settings.glossaryPath, null, "");
   const glossarySection = glossaryPromptSection(glossary.entries);
@@ -76883,7 +76925,7 @@ async function renderPagePng(page, scale) {
   const dataUrl = canvas.toDataURL("image/png");
   return dataUrl.slice(dataUrl.indexOf(",") + 1);
 }
-var import_obsidian9, pdfjsLib, pdfjsWorkerModule, workerReady, MATH_GLYPHS, TINY_PNG;
+var import_obsidian9, pdfjsLib, pdfjsWorkerModule, ourGlobalHandler, MATH_GLYPHS, TINY_PNG;
 var init_importer = __esm({
   "src/pdf/importer.ts"() {
     "use strict";
@@ -76895,7 +76937,7 @@ var init_importer = __esm({
     init_util();
     init_store();
     init_i18n();
-    workerReady = false;
+    ourGlobalHandler = null;
     MATH_GLYPHS = /[∑∫√∞≤≥±≠≈∂∇∈∀∃⊕⊗⨁⨂²³¹⁰⁴⁵⁶⁷⁸⁹₀-₉]/g;
     TINY_PNG = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAf0lEQVR4nO3PgQnAMAwEsey/dDtDXcMR0A3wts5zead+4G8AdQB1AHUAdQB1AHUAdQB1AHUAdQB1a4DzsbW7a0MAw7trQwDDu2tDAMO7a0MAw7trQwDDu2tDAMO7a0MAw7trQ7cDqgDqAOoA6gDqAOoA6gDqAOoA6gDqAOquB7zwr9WV711AmAAAAABJRU5ErkJggg==";
   }
@@ -78926,6 +78968,11 @@ var ParallelReaderPlugin = class extends import_obsidian10.Plugin {
   applyUiLanguage() {
     const momentRef = window.moment;
     configureUiLanguage(this.settings.uiLanguage, momentRef == null ? void 0 : momentRef.locale());
+  }
+  onunload() {
+    var _a;
+    cleanupPdfWorkerGlobal();
+    (_a = this.selectionPopups) == null ? void 0 : _a.dismiss();
   }
   registerCommands() {
     this.addCommand({

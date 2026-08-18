@@ -1,5 +1,6 @@
 import esbuild from "esbuild";
 import process from "process";
+import { readFile } from "fs/promises";
 import builtins from "builtin-modules";
 
 const banner = `/*
@@ -10,10 +11,33 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = process.argv[2] === "production";
 
+/**
+ * The pdf.js worker UMD assigns globalThis.pdfjsWorker in its CommonJS
+ * branch — but Obsidian's own PDF viewer reads that global and breaks when
+ * it finds a foreign version there. Wrap the module so the global is
+ * snapshotted before the body runs and restored right after.
+ */
+const pdfWorkerIsolateGlobalPlugin = {
+  name: "pdf-worker-isolate-global",
+  setup(build) {
+    build.onLoad({ filter: /pdf\.worker(\.min)?\.js$/ }, async (args) => {
+      const source = await readFile(args.path, "utf8");
+      const contents = [
+        "var __prSaved = (typeof globalThis !== 'undefined' && globalThis.pdfjsWorker) || undefined;",
+        source,
+        "if (__prSaved === undefined) { try { delete globalThis.pdfjsWorker; } catch (e) { globalThis.pdfjsWorker = undefined; } }",
+        "else { globalThis.pdfjsWorker = __prSaved; }",
+      ].join("\n");
+      return { contents, loader: "js" };
+    });
+  },
+};
+
 const context = await esbuild.context({
   banner: { js: banner },
   entryPoints: ["src/main.ts"],
   bundle: true,
+  plugins: [pdfWorkerIsolateGlobalPlugin],
   // pdf.js conditionally references Node built-ins; alias them to inert stubs
   // instead of leaving require("fs") in the bundle.
   alias: {
