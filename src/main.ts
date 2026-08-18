@@ -28,7 +28,7 @@ import { resolvePageMarkerRegex } from "./core/presets";
 import { BILINGUAL_VIEW_TYPE, BilingualView } from "./views/bilingual-view";
 import { SelectionPopupManager } from "./views/selection-popup";
 import { DEFAULT_EXPORT_OPTIONS, exportBilingualDoc } from "./export";
-import { importPdf, retryPdfPage, type PdfMode } from "./pdf/importer";
+import { importPdf, retryPdfPage, cleanupPdfWorkerGlobal, type PdfMode } from "./pdf/importer";
 import { syncPdfViewerPage as syncPdfViewerPageImpl } from "./pdf/pdf-sync";
 import { L, configureUiLanguage } from "./i18n";
 
@@ -107,6 +107,13 @@ export class ParallelReaderPlugin extends Plugin {
   applyUiLanguage(): void {
     const momentRef = (window as unknown as { moment?: { locale(): string } }).moment;
     configureUiLanguage(this.settings.uiLanguage, momentRef?.locale());
+  }
+
+  onunload(): void {
+    // Belt and braces: never leave our pdf.js handler on the global, where
+    // Obsidian's own PDF viewer would pick it up and break.
+    cleanupPdfWorkerGlobal();
+    this.selectionPopups?.dismiss();
   }
 
   private registerCommands(): void {

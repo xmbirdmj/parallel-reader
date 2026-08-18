@@ -9,14 +9,48 @@ import type { TranslationStoreData } from "../core/types";
 import { TranslationStore } from "../core/store";
 import { L } from "../i18n";
 
-// pdf.js parses on the main thread: registering the bundled worker's message
-// handler on globalThis makes pdf.js skip Web Worker creation entirely,
-// which sidesteps Obsidian's CSP restrictions on blob:-URL workers.
-let workerReady = false;
-function ensureWorker(): void {
-  if (workerReady) return;
-  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfjsWorkerModule;
-  workerReady = true;
+// pdf.js parses on the main thread (Obsidian's CSP blocks blob:-URL workers).
+// The main-thread handler is read from globalThis.pdfjsWorker — a global that
+// Obsidian's own PDF viewer ALSO reads, so it must only exist for the
+// synchronous PDFWorker constructor call below. Never leave it set.
+type PdfWorkerLike = { destroy(): void };
+let ourGlobalHandler: unknown = null;
+
+function createScopedWorker(): PdfWorkerLike {
+  const g = globalThis as { pdfjsWorker?: unknown };
+  const saved = g.pdfjsWorker;
+  g.pdfjsWorker = pdfjsWorkerModule;
+  ourGlobalHandler = pdfjsWorkerModule;
+  try {
+    const lib = pdfjsLib as unknown as {
+      PDFWorker: new (opts: { name?: string }) => PdfWorkerLike;
+    };
+    return new lib.PDFWorker({ name: "parallel-reader-pdf" });
+  } finally {
+    if (saved === undefined) delete g.pdfjsWorker;
+    else g.pdfjsWorker = saved;
+  }
+}
+
+/** Remove our handler from the global if it is somehow still set (plugin unload). */
+export function cleanupPdfWorkerGlobal(): void {
+  const g = globalThis as { pdfjsWorker?: unknown };
+  if (ourGlobalHandler !== null && g.pdfjsWorker === ourGlobalHandler) {
+    delete g.pdfjsWorker;
+    ourGlobalHandler = null;
+  }
+}
+
+/** Minimal structural types for the pdf.js objects we use. */
+interface PdfPageLike {
+  getViewport(opts: { scale: number }): { width: number; height: number };
+  getTextContent(): Promise<{ items: unknown[] }>;
+  render(opts: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> };
+  cleanup(): void;
+}
+interface PdfDocumentLike {
+  numPages: number;
+  getPage(n: number): Promise<PdfPageLike>;
 }
 
 export type PdfMode = "text" | "vision";
@@ -39,9 +73,15 @@ export async function importPdf(
   /** Called before any LLM spend; return false to abort. */
   confirm?: (pages: number, mode: PdfMode) => Promise<boolean>
 ): Promise<PdfImportResult> {
-  ensureWorker();
+  const worker = createScopedWorker();
   const data = await app.vault.readBinary(pdfFile);
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
+  let pdf: PdfDocumentLike;
+  try {
+    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data), worker }).promise;
+  } catch (e) {
+    (worker as PdfWorkerLike).destroy();
+    throw e;
+  }
   const total = pdf.numPages;
 
   if (confirm && !(await confirm(total, mode))) {
@@ -179,8 +219,10 @@ export async function importPdf(
       };
     }
     await storeManager.save(mdFile, store);
+    (worker as PdfWorkerLike).destroy();
     return { mdFile, store };
   }
+  (worker as PdfWorkerLike).destroy();
   return { mdFile };
 }
 
@@ -192,16 +234,24 @@ export async function retryPdfPage(
   mdFile: TFile,
   pageNo: number
 ): Promise<boolean> {
-  ensureWorker();
+  const worker = createScopedWorker();
   const data = await app.vault.readBinary(pdfFile);
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
+  let pdf: PdfDocumentLike;
+  try {
+    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data), worker }).promise;
+  } catch (e) {
+    (worker as PdfWorkerLike).destroy();
+    throw e;
+  }
   if (pageNo < 1 || pageNo > pdf.numPages) {
     new Notice(`Page ${pageNo} is out of range (1–${pdf.numPages}).`);
+    (worker as PdfWorkerLike).destroy();
     return false;
   }
   const page = await pdf.getPage(pageNo);
   const base64 = await renderPagePng(page, plugin.settings.pdfImageScale);
   page.cleanup();
+  (worker as PdfWorkerLike).destroy();
 
   const engine = plugin.getEngine();
   const glossary = await loadGlossary(app, plugin.settings.glossaryPath, null, "");
@@ -271,7 +321,7 @@ export async function preflightVision(engine: TranslationEngine): Promise<void> 
 }
 
 /** Extract a page's text layer with line and paragraph reconstruction. */
-async function extractPageText(page: pdfjsLib.PDFPageProxy): Promise<string> {
+async function extractPageText(page: PdfPageLike): Promise<string> {
   const tc = await page.getTextContent();
   interface Item {
     str: string;
@@ -280,7 +330,6 @@ async function extractPageText(page: pdfjsLib.PDFPageProxy): Promise<string> {
     hasEOL: boolean;
   }
   const items = tc.items as Item[];
-
   type Line = { y: number; height: number; parts: { x: number; s: string }[] };
   const lines: Line[] = [];
   for (const it of items) {
@@ -341,7 +390,7 @@ async function extractPageText(page: pdfjsLib.PDFPageProxy): Promise<string> {
 }
 
 /** Render one PDF page to a base64 PNG at the configured scale. */
-async function renderPagePng(page: pdfjsLib.PDFPageProxy, scale: number): Promise<string> {
+async function renderPagePng(page: PdfPageLike, scale: number): Promise<string> {
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
