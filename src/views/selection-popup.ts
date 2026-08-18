@@ -1,0 +1,209 @@
+import { App, Notice, setIcon } from "obsidian";
+import type { ParallelReaderPlugin } from "../main";
+import { appendGlossaryEntry } from "../core/glossary";
+import type { LookupResult } from "../engines/types";
+import { countWords } from "../util";
+
+/**
+ * Selection translation: floating icon on text selection, popup with
+ * dictionary/translation results, and one-click glossary actions.
+ */
+export class SelectionPopupManager {
+  private iconEl: HTMLElement | null = null;
+  private popupEl: HTMLElement | null = null;
+  private lastSelection = "";
+
+  constructor(
+    private readonly app: App,
+    private readonly plugin: ParallelReaderPlugin
+  ) {}
+
+  register(): void {
+    this.plugin.registerDomEvent(document, "mouseup", (evt: MouseEvent) => {
+      if (!this.plugin.settings.popupAutoShowIcon) return;
+      const target = evt.target as HTMLElement | null;
+      if (target?.closest(".parallel-reader-popup, .parallel-reader-selbtn")) return;
+      window.setTimeout(() => this.maybeShowIcon(), 10);
+    });
+    this.plugin.registerDomEvent(document, "keydown", (evt: KeyboardEvent) => {
+      if (evt.key === "Escape") this.dismiss();
+    });
+  }
+
+  private currentSelectionText(): string | null {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return null;
+    const text = sel.toString().trim();
+    if (!text || text.length > 4000) return null;
+    const anchor = sel.anchorNode;
+    const el = anchor instanceof Element ? anchor : anchor?.parentElement ?? null;
+    // Only inside markdown content (edit or reading view), not our own UI.
+    if (!el?.closest(".markdown-source-view, .markdown-reading-view")) return null;
+    return text;
+  }
+
+  private maybeShowIcon(): void {
+    this.removeIcon();
+    const text = this.currentSelectionText();
+    if (!text) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+
+    const icon = document.body.createDiv({ cls: "parallel-reader-selbtn" });
+    setIcon(icon, "languages");
+    icon.style.left = `${Math.max(8, rect.left + rect.width / 2 - 14)}px`;
+    icon.style.top = `${Math.max(8, rect.bottom + 6)}px`;
+    icon.onclick = () => {
+      this.lastSelection = text;
+      this.showPopup(text, rect);
+      this.removeIcon();
+    };
+    this.iconEl = icon;
+  }
+
+  /** Entry point for the command palette / hotkey. */
+  async translateSelectionCommand(): Promise<void> {
+    const text = this.currentSelectionText();
+    if (!text) {
+      new Notice("Select some text first.");
+      return;
+    }
+    const sel = window.getSelection();
+    const rect =
+      sel && sel.rangeCount > 0
+        ? sel.getRangeAt(0).getBoundingClientRect()
+        : document.body.getBoundingClientRect();
+    this.lastSelection = text;
+    this.showPopup(text, rect);
+  }
+
+  private removeIcon(): void {
+    this.iconEl?.remove();
+    this.iconEl = null;
+  }
+
+  dismiss(): void {
+    this.removeIcon();
+    this.popupEl?.remove();
+    this.popupEl = null;
+  }
+
+  private showPopup(text: string, anchorRect: DOMRect): void {
+    this.dismiss();
+    const popup = document.body.createDiv({ cls: "parallel-reader-popup is-loading" });
+    popup.setText("Translating…");
+    this.positionPopup(popup, anchorRect);
+    this.popupEl = popup;
+
+    // Click outside dismisses.
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest(".parallel-reader-popup, .parallel-reader-selbtn")) {
+        this.dismiss();
+        document.removeEventListener("mousedown", onDown, true);
+      }
+    };
+    document.addEventListener("mousedown", onDown, true);
+
+    void this.plugin
+      .getEngine()
+      .lookup(text, "Simplified Chinese")
+      .then((result) => {
+        if (this.popupEl !== popup) return;
+        popup.removeClass("is-loading");
+        this.renderResult(popup, text, result, anchorRect);
+      })
+      .catch((e: Error) => {
+        if (this.popupEl !== popup) return;
+        popup.removeClass("is-loading");
+        popup.empty();
+        popup.createDiv({ cls: "parallel-reader-popup-error", text: `Translation failed: ${e.message}` });
+      });
+  }
+
+  private positionPopup(popup: HTMLElement, anchorRect: DOMRect): void {
+    popup.style.visibility = "hidden";
+    window.setTimeout(() => {
+      const r = popup.getBoundingClientRect();
+      let left = Math.min(anchorRect.left, window.innerWidth - r.width - 16);
+      left = Math.max(8, left);
+      let top = anchorRect.bottom + 8;
+      if (top + r.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - r.height - 8);
+      popup.style.left = `${left}px`;
+      popup.style.top = `${top}px`;
+      popup.style.visibility = "";
+    }, 0);
+  }
+
+  private renderResult(popup: HTMLElement, text: string, result: LookupResult, anchorRect: DOMRect): void {
+    popup.empty();
+    const termLike = countWords(text) <= 3 && !/[.!?。！？]/.test(text);
+
+    if (result.kind === "dict") {
+      const head = popup.createDiv();
+      head.createSpan({ cls: "parallel-reader-popup-term", text: result.term || text });
+      if (result.phonetic) head.createSpan({ cls: "parallel-reader-popup-phonetic", text: result.phonetic });
+      for (const sense of result.senses.slice(0, 5)) {
+        const line = popup.createDiv({ cls: "parallel-reader-popup-sense" });
+        if (sense.pos) line.createSpan({ cls: "pos", text: sense.pos });
+        line.createSpan({ text: sense.def });
+      }
+      for (const ex of (result.examples ?? []).slice(0, 2)) {
+        const box = popup.createDiv({ cls: "parallel-reader-popup-example" });
+        box.createDiv({ text: ex.en });
+        box.createDiv({ text: ex.zh });
+      }
+    } else {
+      popup.createDiv({ cls: "parallel-reader-popup-translation", text: result.text });
+    }
+
+    const actions = popup.createDiv({ cls: "parallel-reader-popup-actions" });
+    if (termLike) {
+      const leaveBtn = actions.createEl("button", { text: "Don't translate this term" });
+      leaveBtn.onclick = async () => {
+        await appendGlossaryEntry(this.app, this.plugin.settings.glossaryPath, text, "");
+        new Notice(`Added "${text}" to glossary (keep original).`);
+        this.dismiss();
+      };
+      const mapBtn = actions.createEl("button", { text: "Translate this term as…" });
+      mapBtn.onclick = () => {
+        this.renderMappingInput(popup, text, anchorRect, result);
+      };
+    }
+    const copyBtn = actions.createEl("button", { text: "Copy" });
+    copyBtn.onclick = async () => {
+      await navigator.clipboard.writeText(result.kind === "dict" ? result.senses.map((s) => s.def).join("; ") : result.text);
+      new Notice("Copied.");
+    };
+    if (termLike) {
+      popup.createDiv({
+        cls: "parallel-reader-popup-hint",
+        text: "Glossary changes take effect on newly translated blocks.",
+      });
+    }
+  }
+
+  private renderMappingInput(popup: HTMLElement, term: string, anchorRect: DOMRect, result: LookupResult): void {
+    const suggestion = result.kind === "dict" ? result.senses[0]?.def ?? "" : result.text;
+    popup.empty();
+    const input = popup.createEl("input", { type: "text", attr: { placeholder: `Translation for "${term}"` } });
+    input.value = suggestion.split(/[;；,，]/)[0]?.trim() ?? "";
+    const actions = popup.createDiv({ cls: "parallel-reader-popup-actions" });
+    const save = actions.createEl("button", { text: "Save", cls: "mod-cta" });
+    save.onclick = async () => {
+      const mapping = input.value.trim();
+      if (!mapping) return;
+      await appendGlossaryEntry(this.app, this.plugin.settings.glossaryPath, term, mapping);
+      new Notice(`Added "${term}" → "${mapping}" to glossary.`);
+      this.dismiss();
+    };
+    const cancel = actions.createEl("button", { text: "Cancel" });
+    cancel.onclick = () => this.dismiss();
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") save.click();
+    });
+    this.positionPopup(popup, anchorRect);
+    input.focus();
+  }
+}

@@ -1,0 +1,278 @@
+/* Parallel Reader — styles. All colors go through Obsidian CSS variables. */
+
+/* ===== Layout ===== */
+
+.parallel-reader-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.parallel-reader-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  padding: var(--size-2-2) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.parallel-reader-toolbar .parallel-reader-spacer {
+  flex: 1 1 auto;
+}
+
+.parallel-reader-progress {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.parallel-reader-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.parallel-reader-body.is-vertical {
+  flex-direction: column;
+}
+
+.parallel-reader-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--size-4-4) var(--size-4-4) 40vh;
+}
+
+.parallel-reader-body:not(.is-vertical) .parallel-reader-pane:first-child {
+  border-right: 1px solid var(--background-modifier-border);
+}
+
+.parallel-reader-body.is-vertical .parallel-reader-pane:first-child {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.parallel-reader-pane.is-trans .parallel-reader-block {
+  color: var(--text-normal);
+}
+
+.parallel-reader-pane.is-original .parallel-reader-block {
+  color: var(--text-normal);
+}
+
+.parallel-reader-pane-title {
+  position: sticky;
+  top: calc(-1 * var(--size-4-4));
+  z-index: 5;
+  margin: calc(-1 * var(--size-4-4)) calc(-1 * var(--size-4-4)) var(--size-2-3);
+  padding: var(--size-2-1) var(--size-4-4);
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.parallel-reader-hidden {
+  display: none !important;
+}
+
+/* ===== Blocks ===== */
+
+.parallel-reader-block {
+  margin: 0 0 var(--size-2-3);
+}
+
+.parallel-reader-block > *:first-child {
+  margin-top: 0;
+}
+
+.parallel-reader-block > *:last-child {
+  margin-bottom: 0;
+}
+
+.parallel-reader-block.is-untranslated {
+  position: relative;
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.parallel-reader-block.is-failed {
+  padding: var(--size-2-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+  font-style: normal;
+}
+
+.parallel-reader-block.is-warn {
+  border-left: 2px solid var(--text-warning);
+  padding-left: var(--size-2-2);
+}
+
+.parallel-reader-block.is-blocked {
+  color: var(--text-muted);
+}
+
+.parallel-reader-block code,
+.parallel-reader-block pre {
+  overflow-x: auto;
+}
+
+/* ===== Page divider ===== */
+
+.parallel-reader-page-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin: var(--size-4-4) 0;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.parallel-reader-page-divider::before,
+.parallel-reader-page-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--background-modifier-border);
+}
+
+.parallel-reader-page-divider.is-active {
+  color: var(--text-accent);
+}
+
+/* ===== Selection popup ===== */
+
+.parallel-reader-selbtn {
+  position: absolute;
+  z-index: var(--layer-popover);
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-s);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.parallel-reader-selbtn:hover,
+.parallel-reader-selbtn.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.parallel-reader-popup {
+  position: absolute;
+  z-index: var(--layer-popover);
+  max-width: 420px;
+  min-width: 240px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-l);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+}
+
+.parallel-reader-popup .parallel-reader-popup-term {
+  font-size: var(--font-ui-larger);
+  font-weight: var(--font-bold);
+}
+
+.parallel-reader-popup .parallel-reader-popup-phonetic {
+  color: var(--text-muted);
+  margin-left: var(--size-2-2);
+  font-size: var(--font-ui-small);
+}
+
+.parallel-reader-popup .parallel-reader-popup-sense {
+  margin: var(--size-2-1) 0;
+}
+
+.parallel-reader-popup .parallel-reader-popup-sense .pos {
+  color: var(--text-accent);
+  font-style: italic;
+  margin-right: var(--size-2-2);
+}
+
+.parallel-reader-popup .parallel-reader-popup-example {
+  margin: var(--size-2-2) 0;
+  padding-left: var(--size-4-2);
+  border-left: 2px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.parallel-reader-popup .parallel-reader-popup-translation {
+  line-height: var(--line-height-normal);
+}
+
+.parallel-reader-popup .parallel-reader-popup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-2);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.parallel-reader-popup .parallel-reader-popup-hint {
+  margin-top: var(--size-2-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.parallel-reader-popup .parallel-reader-popup-error {
+  color: var(--text-error);
+}
+
+.parallel-reader-popup.is-loading {
+  color: var(--text-muted);
+}
+
+/* ===== Queue / status ===== */
+
+.parallel-reader-statusbar {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.parallel-reader-modal-list {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding-right: var(--size-2-2);
+}
+
+.parallel-reader-modal-list .parallel-reader-failed-item {
+  padding: var(--size-2-2) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.parallel-reader-modal-list .parallel-reader-failed-item .err {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-1-2);
+}
+
+.parallel-reader-estimate-table {
+  width: 100%;
+  margin: var(--size-4-2) 0;
+}
+
+.parallel-reader-estimate-table td {
+  padding: var(--size-1-2) var(--size-2-3);
+}
