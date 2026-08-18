@@ -51,6 +51,10 @@ export class BilingualView extends ItemView {
 
   private syncLocked = true;
   private lazyObserver: IntersectionObserver | null = null;
+  /** Page-granular translation store (PDF vision imports) — syncs by page, not block. */
+  private pageModeStore = false;
+  /** block.index → page index, for page-mode scroll alignment. */
+  private blockToPage = new Map<number, number>();
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: ParallelReaderPlugin) {
     super(leaf);
@@ -153,6 +157,7 @@ export class BilingualView extends ItemView {
     if (this.currentPage >= this.doc.pages.length) this.currentPage = 0;
     const storeManager = new TranslationStore(this.app, this.plugin.settings.cacheFolder);
     this.store = await storeManager.load(this.file);
+    this.pageModeStore = this.store?.mode === "page";
     this.pageHashes = [];
     if (this.store?.mode === "page") {
       for (const page of this.doc.pages) {
@@ -242,6 +247,19 @@ export class BilingualView extends ItemView {
     this.progressEl = tb.createSpan({ cls: "parallel-reader-progress" });
     this.updateProgress();
 
+    if (this.store?.mode === "page") {
+      const failed = Object.values(this.store.blocks).filter((b) => b.status === "failed").length;
+      if (failed > 0) {
+        const retryBtn = tb.createEl("button", {
+          text: L(`Retry failed pages (${failed})`, `重试失败页（${failed}）`),
+          cls: "mod-warning",
+        });
+        retryBtn.onclick = () => {
+          if (this.file) void this.plugin.retryFailedPdfPages(this.file);
+        };
+      }
+    }
+
     const translateBtn = tb.createEl("button", { text: this.pagedMode ? L("Translate page", "翻译本页") : L("Translate", "翻译"), cls: "mod-cta" });
     translateBtn.onclick = () => {
       void this.plugin.translateFileInteractive(this.file!, {
@@ -294,6 +312,7 @@ export class BilingualView extends ItemView {
     this.translationPane.el.createDiv({ cls: "parallel-reader-pane-title", text: L("Translation", "译文") });
 
     const pageLevel = this.store?.mode === "page";
+    this.blockToPage.clear();
     const pageEntries: [number, (typeof this.doc.pages)[number]][] = this.pagedMode
       ? this.doc.pages[this.currentPage]
         ? [[this.currentPage, this.doc.pages[this.currentPage]]]
@@ -302,11 +321,12 @@ export class BilingualView extends ItemView {
     for (const [pageIdx, page] of pageEntries) {
       if (!this.pagedMode) {
         const label = page.pageNo !== null ? L(`Page ${page.pageNo}`, `第 ${page.pageNo} 页`) : L("Front matter", "前言");
-        this.originalPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label });
-        this.translationPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label });
+        this.originalPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label, attr: { "data-page-idx": String(pageIdx) } });
+        this.translationPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label, attr: { "data-page-idx": String(pageIdx) } });
       }
       for (const block of page.blocks) {
         this.renderBlock(this.originalPane, block, "original");
+        this.blockToPage.set(block.index, pageIdx);
       }
       if (pageLevel) {
         this.renderPageTranslation(pageIdx, page);
@@ -324,7 +344,7 @@ export class BilingualView extends ItemView {
   private renderPageTranslation(pageIdx: number, page: { blocks: Block[]; pageNo: number | null }): void {
     const el = this.translationPane.el.createDiv({
       cls: "parallel-reader-block",
-      attr: { "data-index": `page-${pageIdx}` },
+      attr: { "data-index": `page-${pageIdx}`, "data-page-idx": String(pageIdx) },
     });
     this.translationPane.blocks.push(el);
     const stored = this.store?.blocks[String(pageIdx)];
@@ -439,9 +459,24 @@ export class BilingualView extends ItemView {
   }
 
   private syncDebounced = debounce((source: PaneState, target: PaneState) => {
-    const idx = this.topVisibleIndex(source);
-    if (idx === null) return;
-    const targetEl = target.blocks.find((b) => b.getAttribute("data-index") === String(idx));
+    const el = this.topVisibleEl(source);
+    if (!el) return;
+    let targetEl: HTMLElement | undefined;
+    if (this.pageModeStore) {
+      // Page-mode stores (PDF vision imports): the translation pane holds one
+      // block per page while the original holds paragraphs — align by page.
+      const pageIdx = this.pageIdxForEl(el);
+      if (pageIdx === null) return;
+      targetEl = target.blocks.find((b) => b.getAttribute("data-page-idx") === String(pageIdx))
+        ?? target.blocks.find(
+            (b) =>
+              b.hasAttribute("data-index") &&
+              this.blockToPage.get(parseInt(b.getAttribute("data-index") ?? "-1", 10)) === pageIdx
+          );
+    } else {
+      const idx = el.getAttribute("data-index");
+      targetEl = target.blocks.find((b) => b.getAttribute("data-index") === idx);
+    }
     if (!targetEl) return;
     target.programmaticScroll = true;
     targetEl.scrollIntoView({ block: "start", behavior: "auto" });
@@ -451,7 +486,8 @@ export class BilingualView extends ItemView {
     }, 200);
   }, 60);
 
-  private topVisibleIndex(pane: PaneState): number | null {
+  /** First block element whose top is within the upper part of the pane. */
+  private topVisibleEl(pane: PaneState): HTMLElement | null {
     const containerTop = pane.el.getBoundingClientRect().top;
     let best: HTMLElement | null = null;
     for (const el of pane.blocks) {
@@ -459,8 +495,19 @@ export class BilingualView extends ItemView {
       if (r.top - containerTop <= 120) best = el;
       else break;
     }
-    const idx = best?.getAttribute("data-index");
-    return idx !== null && idx !== undefined ? parseInt(idx, 10) : null;
+    return best;
+  }
+
+  /** Page index for a block element, in either pane of a page-mode document. */
+  private pageIdxForEl(el: HTMLElement): number | null {
+    const idxAttr = el.getAttribute("data-index");
+    if (idxAttr?.startsWith("page-")) return parseInt(idxAttr.slice(5), 10);
+    if (idxAttr !== null) {
+      const mapped = this.blockToPage.get(parseInt(idxAttr, 10));
+      if (mapped !== undefined) return mapped;
+    }
+    const pageIdxAttr = el.getAttribute("data-page-idx");
+    return pageIdxAttr !== null ? parseInt(pageIdxAttr, 10) : null;
   }
 
   // ============ Page navigation ============

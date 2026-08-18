@@ -4,7 +4,7 @@ import * as pdfjsWorkerModule from "pdfjs-dist/build/pdf.worker.js";
 import type { ParallelReaderPlugin } from "../main";
 import { EngineError, isFatalEngineError, type TranslationEngine } from "../engines/types";
 import { glossaryPromptSection, loadGlossary } from "../core/glossary";
-import { sha256 } from "../util";
+import { sha256, sleep } from "../util";
 import type { TranslationStoreData } from "../core/types";
 import { TranslationStore } from "../core/store";
 import { L } from "../i18n";
@@ -127,17 +127,30 @@ export async function importPdf(
       while (cursor < visionTasks.length) {
         if (fatalAbort || plugin.pdfImportAbort) return;
         const task = visionTasks[cursor++];
-        try {
-          results.set(
-            task.pageNo,
-            await engine.visionTranslatePage(task.base64, task.pageNo, glossarySection || undefined)
-          );
-        } catch (e) {
-          const msg = (e as Error).message ?? String(e);
-          if (isFatalEngineError(e) || isFatalEngineError(new EngineError(msg, undefined, true))) {
-            fatalAbort = msg;
-            return;
+        // Per-page retries with backoff — transient rate limits and timeouts
+        // shouldn't permanently fail a page.
+        let lastErr: Error | null = null;
+        for (let attempt = 1; attempt <= plugin.settings.maxRetries; attempt++) {
+          if (fatalAbort || plugin.pdfImportAbort) return;
+          if (attempt > 1) await sleep(Math.min(15000, 1000 * 2 ** (attempt - 1)));
+          try {
+            results.set(
+              task.pageNo,
+              await engine.visionTranslatePage(task.base64, task.pageNo, glossarySection || undefined)
+            );
+            lastErr = null;
+            break;
+          } catch (e) {
+            const msg = (e as Error).message ?? String(e);
+            if (isFatalEngineError(e) || isFatalEngineError(new EngineError(msg, undefined, true))) {
+              fatalAbort = msg;
+              return;
+            }
+            lastErr = e as Error;
           }
+        }
+        if (lastErr) {
+          const msg = (lastErr as Error).message ?? String(lastErr);
           errorCounts.set(msg, (errorCounts.get(msg) ?? 0) + 1);
           results.set(task.pageNo, {
             original: `> [!warning] ${L(`Page ${task.pageNo}: transcription failed — click to retry.`, `第 ${task.pageNo} 页：转录失败——点击重试。`)} (${msg})`,

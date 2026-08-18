@@ -565,6 +565,69 @@ export class ParallelReaderPlugin extends Plugin {
     }
   }
 
+  /** Retry every failed page of a page-mode (PDF vision) import, sequentially. */
+  async retryFailedPdfPages(mdFile: TFile): Promise<void> {
+    const store = await this.getStoreManager().load(mdFile);
+    if (!store || store.mode !== "page" || !store.pdfPath) {
+      new Notice(L("No failed pages to retry for this document.", "此文档没有可重试的失败页。"));
+      return;
+    }
+    const failedPages = Object.entries(store.blocks)
+      .filter(([, b]) => b.status === "failed")
+      .map(([k]) => parseInt(k, 10) + 1);
+    if (failedPages.length === 0) {
+      new Notice(L("No failed pages.", "没有失败页。"));
+      return;
+    }
+    if (this.pdfImportActive) {
+      new Notice(L("Another PDF task is running.", "已有 PDF 任务在运行。"));
+      return;
+    }
+    const pdfFile = this.app.vault.getFileByPath(normalizePath(store.pdfPath));
+    if (!pdfFile) {
+      new Notice(L("Original PDF not found in the vault.", "库中找不到原始 PDF。"));
+      return;
+    }
+    if (!this.assertEngineConfigured()) return;
+
+    this.pdfImportActive = true;
+    let done = 0;
+    let stillFailed = 0;
+    try {
+      for (const pageNo of failedPages) {
+        if (this.pdfImportAbort) break;
+        this.pdfProgressText = L(
+          `retry failed pages: ${done}/${failedPages.length} (page ${pageNo})`,
+          `重试失败页 ${done}/${failedPages.length}（第 ${pageNo} 页）`
+        );
+        this.updateStatusBarPublic();
+        try {
+          const ok = await retryPdfPage(this.app, this, pdfFile, mdFile, pageNo);
+          if (!ok) stillFailed++;
+          this.refreshViewsFor(mdFile.path);
+        } catch {
+          stillFailed++;
+        }
+        done++;
+      }
+    } finally {
+      this.pdfImportActive = false;
+      this.pdfImportAbort = false;
+      this.pdfProgressText = null;
+      this.updateStatusBarPublic();
+      this.refreshViewsFor(mdFile.path);
+    }
+    new Notice(
+      stillFailed === 0
+        ? L(`All ${failedPages.length} failed page(s) re-translated.`, `${failedPages.length} 个失败页已全部重翻。`)
+        : L(
+            `Retried ${failedPages.length} page(s); ${stillFailed} still failing.`,
+            `已重试 ${failedPages.length} 页，其中 ${stillFailed} 页仍失败。`
+          ),
+      8000
+    );
+  }
+
   /** Public wrapper so modals (PDF import) can render progress in the status bar. */
   updateStatusBarPublic(): void {
     this.updateStatusBar();
