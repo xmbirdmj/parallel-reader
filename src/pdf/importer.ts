@@ -1,6 +1,6 @@
 import { App, Notice, TFile, normalizePath } from "obsidian";
 import * as pdfjsLib from "pdfjs-dist/build/pdf.js";
-import workerSource from "pdfjs-dist/build/pdf.worker.js";
+import * as pdfjsWorkerModule from "pdfjs-dist/build/pdf.worker.js";
 import type { ParallelReaderPlugin } from "../main";
 import { EngineError, isFatalEngineError, type TranslationEngine } from "../engines/types";
 import { glossaryPromptSection, loadGlossary } from "../core/glossary";
@@ -9,13 +9,13 @@ import type { TranslationStoreData } from "../core/types";
 import { TranslationStore } from "../core/store";
 import { L } from "../i18n";
 
-// Self-contained worker: the bundled worker source becomes a blob URL at
-// runtime (no network fetch — marketplace-compliant).
+// pdf.js parses on the main thread: registering the bundled worker's message
+// handler on globalThis makes pdf.js skip Web Worker creation entirely,
+// which sidesteps Obsidian's CSP restrictions on blob:-URL workers.
 let workerReady = false;
 function ensureWorker(): void {
   if (workerReady) return;
-  const url = URL.createObjectURL(new Blob([workerSource as unknown as string], { type: "text/javascript" }));
-  pdfjsLib.GlobalWorkerOptions.workerSrc = url;
+  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfjsWorkerModule;
   workerReady = true;
 }
 

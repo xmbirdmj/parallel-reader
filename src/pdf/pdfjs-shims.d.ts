@@ -1,6 +1,5 @@
 declare module "pdfjs-dist/build/pdf.worker.js" {
-  const workerSource: string;
-  export default workerSource;
+  export const WorkerMessageHandler: unknown;
 }
 
 declare module "pdfjs-dist/build/pdf.js" {

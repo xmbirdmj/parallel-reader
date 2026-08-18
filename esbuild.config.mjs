@@ -1,6 +1,5 @@
 import esbuild from "esbuild";
 import process from "process";
-import { readFile } from "fs/promises";
 import builtins from "builtin-modules";
 
 const banner = `/*
@@ -11,28 +10,10 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = process.argv[2] === "production";
 
-/**
- * Bundles pdf.js's worker source as a plain string so the plugin can turn it
- * into a blob-URL worker at runtime — no network fetch, fully self-contained.
- */
-const pdfWorkerTextPlugin = {
-  name: "pdf-worker-as-text",
-  setup(build) {
-    build.onLoad({ filter: /pdf\.worker(\.min)?\.js$/ }, async (args) => {
-      const source = await readFile(args.path, "utf8");
-      return {
-        contents: `export default ${JSON.stringify(source)};`,
-        loader: "js",
-      };
-    });
-  },
-};
-
 const context = await esbuild.context({
   banner: { js: banner },
   entryPoints: ["src/main.ts"],
   bundle: true,
-  plugins: [pdfWorkerTextPlugin],
   // pdf.js conditionally references Node built-ins; alias them to inert stubs
   // instead of leaving require("fs") in the bundle.
   alias: {
