@@ -237,9 +237,9 @@ export async function retryPdfPage(
   return true;
 }
 
-/** 1×1 transparent PNG for cheap engine reachability tests. */
+/** 64×64 white PNG with a black square — valid for engines that reject tiny images. */
 const TINY_PNG =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAf0lEQVR4nO3PgQnAMAwEsey/dDtDXcMR0A3wts5zead+4G8AdQB1AHUAdQB1AHUAdQB1AHUAdQB1a4DzsbW7a0MAw7trQwDDu2tDAMO7a0MAw7trQwDDu2tDAMO7a0MAw7trQ7cDqgDqAOoA6gDqAOoA6gDqAOoA6gDqAOquB7zwr9WV711AmAAAAABJRU5ErkJggg==";
 
 /**
  * One tiny vision request before a big import. Throws a fatal EngineError
