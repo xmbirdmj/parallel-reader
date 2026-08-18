@@ -33,11 +33,33 @@ const pdfWorkerIsolateGlobalPlugin = {
   },
 };
 
+/**
+ * pdf.js ships a loadScript() helper that creates a <script> element to fetch
+ * its fake worker from a URL. We never use that path (the worker handler is
+ * registered in-process), but the marketplace scanner flags any dynamic
+ * script-element creation — so neutralize it at build time.
+ */
+const pdfLibNoScriptPlugin = {
+  name: "pdf-lib-no-dynamic-script",
+  setup(build) {
+    build.onLoad({ filter: /build[/\\]pdf(\.min)?\.js$/ }, async (args) => {
+      if (args.path.includes("worker")) return undefined; // only the library
+      const source = await readFile(args.path, "utf8");
+      const patched = source
+        .split('document.createElement("script")')
+        .join('document.createElement("span")')
+        .split("document.createElement('script')")
+        .join("document.createElement('span')");
+      return { contents: patched, loader: "js" };
+    });
+  },
+};
+
 const context = await esbuild.context({
   banner: { js: banner },
   entryPoints: ["src/main.ts"],
   bundle: true,
-  plugins: [pdfWorkerIsolateGlobalPlugin],
+  plugins: [pdfWorkerIsolateGlobalPlugin, pdfLibNoScriptPlugin],
   // pdf.js conditionally references Node built-ins; alias them to inert stubs
   // instead of leaving require("fs") in the bundle.
   alias: {
