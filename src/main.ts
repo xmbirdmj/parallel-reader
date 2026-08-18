@@ -31,6 +31,7 @@ import { DEFAULT_EXPORT_OPTIONS, exportBilingualDoc } from "./export";
 import { importPdf, retryPdfPage, cleanupPdfWorkerGlobal, type PdfMode } from "./pdf/importer";
 import { syncPdfViewerPage as syncPdfViewerPageImpl } from "./pdf/pdf-sync";
 import { L, configureUiLanguage } from "./i18n";
+import { sleep } from "./util";
 
 interface TranslateFilter {
   pageNo?: number;
@@ -593,6 +594,7 @@ export class ParallelReaderPlugin extends Plugin {
     this.pdfImportActive = true;
     let done = 0;
     let stillFailed = 0;
+    const errorReasons = new Map<string, number>();
     try {
       for (const pageNo of failedPages) {
         if (this.pdfImportAbort) break;
@@ -601,14 +603,28 @@ export class ParallelReaderPlugin extends Plugin {
           `重试失败页 ${done}/${failedPages.length}（第 ${pageNo} 页）`
         );
         this.updateStatusBarPublic();
-        try {
-          const ok = await retryPdfPage(this.app, this, pdfFile, mdFile, pageNo);
-          if (!ok) stillFailed++;
+        let ok = false;
+        let lastErr = "";
+        for (let attempt = 1; attempt <= Math.max(2, this.settings.maxRetries); attempt++) {
+          if (this.pdfImportAbort) break;
+          if (attempt > 1) await sleep(Math.min(20000, 2000 * 2 ** (attempt - 1)));
+          try {
+            ok = await retryPdfPage(this.app, this, pdfFile, mdFile, pageNo);
+            if (ok) break;
+          } catch (e) {
+            lastErr = (e as Error).message ?? String(e);
+          }
+        }
+        if (ok) {
           this.refreshViewsFor(mdFile.path);
-        } catch {
+        } else {
           stillFailed++;
+          const reason = lastErr || L("page-level failure (see the view)", "单页失败（详见视图标注）");
+          errorReasons.set(reason, (errorReasons.get(reason) ?? 0) + 1);
         }
         done++;
+        // Ease rate limits: a short pause between pages.
+        await sleep(2000);
       }
     } finally {
       this.pdfImportActive = false;
@@ -617,15 +633,19 @@ export class ParallelReaderPlugin extends Plugin {
       this.updateStatusBarPublic();
       this.refreshViewsFor(mdFile.path);
     }
-    new Notice(
-      stillFailed === 0
-        ? L(`All ${failedPages.length} failed page(s) re-translated.`, `${failedPages.length} 个失败页已全部重翻。`)
-        : L(
-            `Retried ${failedPages.length} page(s); ${stillFailed} still failing.`,
-            `已重试 ${failedPages.length} 页，其中 ${stillFailed} 页仍失败。`
-          ),
-      8000
-    );
+    if (stillFailed === 0) {
+      new Notice(L(`All ${failedPages.length} failed page(s) re-translated.`, `${failedPages.length} 个失败页已全部重翻。`), 8000);
+    } else {
+      const top = [...errorReasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .map(([msg, n]) => `${n}× ${msg.slice(0, 80)}`).join(" | ");
+      new Notice(
+        L(
+          `Retried ${failedPages.length} page(s); ${stillFailed} still failing. Reasons: ${top}`,
+          `已重试 ${failedPages.length} 页，${stillFailed} 页仍失败。原因：${top}`
+        ),
+        15000
+      );
+    }
   }
 
   /** Public wrapper so modals (PDF import) can render progress in the status bar. */

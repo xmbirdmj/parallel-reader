@@ -40,7 +40,7 @@ export class OpenAiCompatEngine implements TranslationEngine {
   private async chat(
     messages: unknown[],
     opts: { maxTokens?: number; model?: string } = {}
-  ): Promise<{ content: string; usage?: { input: number; output: number } }> {
+  ): Promise<{ content: string; usage?: { input: number; output: number }; finishReason?: string }> {
     const body: Record<string, unknown> = {
       model: opts.model ?? this.cfg.model,
       messages,
@@ -49,12 +49,12 @@ export class OpenAiCompatEngine implements TranslationEngine {
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
     const res = await postJson(`${this.cfg.baseUrl.replace(/\/$/, "")}/chat/completions`, this.headers(), body);
     const parsed = parseLooseJson<Record<string, unknown>>(res.text);
-    const choices = parsed?.choices as { message?: { content?: string } }[] | undefined;
+    const choices = parsed?.choices as { message?: { content?: string }; finish_reason?: string }[] | undefined;
     const content = choices?.[0]?.message?.content;
     if (typeof content !== "string" || !content.trim()) {
       throw new EngineError("Empty response from engine", res.status, true);
     }
-    return { content, usage: extractUsage(parsed ?? {}) };
+    return { content, usage: extractUsage(parsed ?? {}), finishReason: choices?.[0]?.finish_reason };
   }
 
   async translate(req: EngineRequest): Promise<EngineResponse> {
@@ -102,6 +102,13 @@ export class OpenAiCompatEngine implements TranslationEngine {
     );
     const parsed = parseLooseJson<VisionPageResult>(res.content);
     if (!parsed?.original || !parsed?.translation) {
+      if (res.finishReason === "length") {
+        throw new EngineError(
+          `Page ${pageNo}: output truncated by the max-tokens limit — page too dense for one call`,
+          undefined,
+          false
+        );
+      }
       throw new EngineError(`Vision model returned malformed JSON for page ${pageNo}`, undefined, true);
     }
     return parsed;
