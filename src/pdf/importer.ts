@@ -7,6 +7,7 @@ import { glossaryPromptSection, loadGlossary } from "../core/glossary";
 import { sha256 } from "../util";
 import type { TranslationStoreData } from "../core/types";
 import { TranslationStore } from "../core/store";
+import { L } from "../i18n";
 
 // Self-contained worker: the bundled worker source becomes a blob URL at
 // runtime (no network fetch — marketplace-compliant).
@@ -44,7 +45,7 @@ export async function importPdf(
   const total = pdf.numPages;
 
   if (confirm && !(await confirm(total, mode))) {
-    throw new EngineError("Import cancelled before start.", undefined, false);
+    throw new EngineError(L("Import cancelled before start.", "导入在开始前已取消。"), undefined, false);
   }
 
   const engine: TranslationEngine = plugin.getEngine();
@@ -62,7 +63,7 @@ export async function importPdf(
   const visionTasks: { pageNo: number; base64: string }[] = [];
   for (let p = 1; p <= total; p++) {
     if (plugin.pdfImportAbort) {
-      throw new EngineError("Import cancelled.", undefined, false);
+      throw new EngineError(L("Import cancelled.", "导入已取消。"), undefined, false);
     }
     const page = await pdf.getPage(p);
     if (mode === "text") {
@@ -99,7 +100,7 @@ export async function importPdf(
           }
           errorCounts.set(msg, (errorCounts.get(msg) ?? 0) + 1);
           results.set(task.pageNo, {
-            original: `> [!warning] Page ${task.pageNo}: transcription failed — click to retry. (${msg})`,
+            original: `> [!warning] ${L(`Page ${task.pageNo}: transcription failed — click to retry.`, `第 ${task.pageNo} 页：转录失败——点击重试。`)} (${msg})`,
             translation: "",
           });
         }
@@ -109,16 +110,16 @@ export async function importPdf(
     await Promise.all(workers);
     if (fatalAbort) {
       // Nothing saved — clean state; the user fixes config and re-runs.
-      throw new EngineError(`Import aborted: ${fatalAbort}`, undefined, false);
+      throw new EngineError(L(`Import aborted: ${fatalAbort}`, `导入中止：${fatalAbort}`), undefined, false);
     }
     if (plugin.pdfImportAbort) {
-      throw new EngineError("Import cancelled.", undefined, false);
+      throw new EngineError(L("Import cancelled.", "导入已取消。"), undefined, false);
     }
     if (errorCounts.size > 0) {
       const failedPages = [...errorCounts.values()].reduce((a, b) => a + b, 0);
       const top = [...errorCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)
         .map(([msg, n]) => `${n}× ${msg.slice(0, 60)}`).join("; ");
-      new Notice(`${failedPages} page(s) failed — ${top}. Retry them from the bilingual view after import.`, 10000);
+      new Notice(L(`${failedPages} page(s) failed — ${top}. Retry them from the bilingual view after import.`, `${failedPages} 页失败——${top}。导入后可在双语对照视图中重试。`), 10000);
     }
     for (let p = 1; p <= total; p++) {
       const r = results.get(p);
@@ -132,7 +133,7 @@ export async function importPdf(
   for (let p = 1; p <= total; p++) {
     parts.push(`[p.${p}]`);
     const text = originals[p - 1].trim();
-    parts.push(text || "> [!warning] Empty page");
+    parts.push(text || `> [!warning] ${L("Empty page", "空白页")}`);
   }
   const outPath = normalizePath(
     `${pdfFile.parent?.path ? pdfFile.parent.path + "/" : ""}${pdfFile.basename}.md`

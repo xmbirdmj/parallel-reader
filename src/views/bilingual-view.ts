@@ -15,6 +15,7 @@ import { finalizeDoc, segment } from "../core/segmenter";
 import { resolvePageMarkerRegex } from "../core/presets";
 import type { LayoutMode, PaneMode } from "../settings";
 import { debounce, sha256 } from "../util";
+import { L } from "../i18n";
 
 export const BILINGUAL_VIEW_TYPE = "parallel-reader-view";
 
@@ -125,7 +126,7 @@ export class BilingualView extends ItemView {
   private renderEmpty(): void {
     this.originalPane.el.createEl("p", {
       cls: "parallel-reader-block is-untranslated",
-      text: "Open a markdown note, then run “Parallel Reader: Open bilingual view”.",
+      text: L("Open a markdown note, then run “Parallel Reader: Open bilingual view”.", "请先打开一个 Markdown 笔记，再运行「打开双语对照视图」。"),
     });
   }
 
@@ -176,7 +177,7 @@ export class BilingualView extends ItemView {
     this.progressEl = null;
 
     if (!this.doc || !this.file) {
-      tb.createSpan({ cls: "parallel-reader-progress", text: "No document" });
+      tb.createSpan({ cls: "parallel-reader-progress", text: L("No document", "未打开文档") });
       return;
     }
 
@@ -190,7 +191,7 @@ export class BilingualView extends ItemView {
 
     iconBtn(
       this.layout === "horizontal" ? "columns-2" : "rows-2",
-      "Toggle side-by-side / stacked",
+      L("Toggle side-by-side / stacked", "切换左右/上下分栏"),
       () => {
         this.layout = this.layout === "horizontal" ? "vertical" : "horizontal";
         this.applyLayout();
@@ -198,32 +199,32 @@ export class BilingualView extends ItemView {
       }
     );
 
-    iconBtn("book-open", `Pane: ${this.paneMode}`, () => {
+    iconBtn("book-open", L("Pane", "栏位") + `: ${this.paneMode}`, () => {
       const order: PaneMode[] = ["both", "original", "translation"];
       this.paneMode = order[(order.indexOf(this.paneMode) + 1) % order.length];
       this.applyPaneMode();
       this.renderToolbar();
     });
 
-    iconBtn("file-text", "Toggle paged mode", () => {
+    iconBtn("file-text", L("Toggle paged mode", "切换翻页模式"), () => {
       this.pagedMode = !this.pagedMode;
       this.renderAll();
       this.renderToolbar();
     });
 
-    iconBtn(this.syncLocked ? "link" : "unlink", `Scroll sync: ${this.syncLocked ? "on" : "off"}`, () => {
+    iconBtn(this.syncLocked ? "link" : "unlink", L(`Scroll sync: ${this.syncLocked ? "on" : "off"}`, `同步滚动：${this.syncLocked ? "开" : "关"}`), () => {
       this.syncLocked = !this.syncLocked;
       this.renderToolbar();
     });
 
     if (this.doc.hasPageMarkers) {
       const prev = tb.createEl("button", { text: "◀", cls: "clickable-icon" });
-      prev.setAttribute("aria-label", "Previous page");
+      prev.setAttribute("aria-label", L("Previous page", "上一页"));
       prev.onclick = () => this.gotoPageDelta(-1);
 
       this.pageNavText = tb.createEl("input", { type: "text" });
       this.pageNavText.value = this.currentPageLabel();
-      this.pageNavText.placeholder = "page #";
+      this.pageNavText.placeholder = L("page #", "页码");
       this.pageNavText.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           const n = parseInt(this.pageNavText!.value, 10);
@@ -232,7 +233,7 @@ export class BilingualView extends ItemView {
       });
 
       const next = tb.createEl("button", { text: "▶", cls: "clickable-icon" });
-      next.setAttribute("aria-label", "Next page");
+      next.setAttribute("aria-label", L("Next page", "下一页"));
       next.onclick = () => this.gotoPageDelta(1);
     }
 
@@ -241,7 +242,7 @@ export class BilingualView extends ItemView {
     this.progressEl = tb.createSpan({ cls: "parallel-reader-progress" });
     this.updateProgress();
 
-    const translateBtn = tb.createEl("button", { text: this.pagedMode ? "Translate page" : "Translate", cls: "mod-cta" });
+    const translateBtn = tb.createEl("button", { text: this.pagedMode ? L("Translate page", "翻译本页") : L("Translate", "翻译"), cls: "mod-cta" });
     translateBtn.onclick = () => {
       void this.plugin.translateFileInteractive(this.file!, {
         pageNo: this.pagedMode ? this.currentPageNumber() : undefined,
@@ -267,7 +268,7 @@ export class BilingualView extends ItemView {
         const s = this.store!.blocks[String(i)];
         return s && s.hash === this.pageHashes[i] && (s.status === "ok" || s.status === "warn");
       }).length;
-      this.progressEl.setText(total ? `${done}/${total} pages translated` : "");
+      this.progressEl.setText(total ? L(`${done}/${total} pages translated`, `已翻译 ${done}/${total} 页`) : "");
       return;
     }
     const total = this.doc.blocks.filter((b) => b.translatable).length;
@@ -275,7 +276,7 @@ export class BilingualView extends ItemView {
       const s = this.store!.blocks[String(b.index)];
       return b.translatable && s && s.hash === b.hash && (s.status === "ok" || s.status === "warn");
     }).length;
-    this.progressEl.setText(total ? `${done}/${total} translated` : "");
+    this.progressEl.setText(total ? L(`${done}/${total} translated`, `已翻译 ${done}/${total}`) : "");
   }
 
   // ============ Rendering ============
@@ -289,8 +290,8 @@ export class BilingualView extends ItemView {
       pane.blocks.length = 0;
     }
 
-    this.originalPane.el.createDiv({ cls: "parallel-reader-pane-title", text: "Original" });
-    this.translationPane.el.createDiv({ cls: "parallel-reader-pane-title", text: "Translation" });
+    this.originalPane.el.createDiv({ cls: "parallel-reader-pane-title", text: L("Original", "原文") });
+    this.translationPane.el.createDiv({ cls: "parallel-reader-pane-title", text: L("Translation", "译文") });
 
     const pageLevel = this.store?.mode === "page";
     const pageEntries: [number, (typeof this.doc.pages)[number]][] = this.pagedMode
@@ -300,7 +301,7 @@ export class BilingualView extends ItemView {
       : this.doc.pages.map((p, i) => [i, p] as [number, (typeof this.doc.pages)[number]]);
     for (const [pageIdx, page] of pageEntries) {
       if (!this.pagedMode) {
-        const label = page.pageNo !== null ? `Page ${page.pageNo}` : "Front matter";
+        const label = page.pageNo !== null ? L(`Page ${page.pageNo}`, `第 ${page.pageNo} 页`) : L("Front matter", "前言");
         this.originalPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label });
         this.translationPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label });
       }
@@ -333,11 +334,11 @@ export class BilingualView extends ItemView {
       this.scheduleMarkdown(el, stored.translated);
     } else if (stored && stored.status === "failed") {
       el.addClass("is-failed");
-      el.createSpan({ text: `⚠ ${stored.error ?? "page translation failed"} — click to retry` });
+      el.createSpan({ text: `⚠ ${stored.error ?? L("page translation failed", "本页翻译失败")} — ${L("click to retry", "点击重试")}` });
       el.onclick = () => this.retryPage(pageIdx);
     } else {
       el.addClass("is-untranslated");
-      el.createSpan({ text: "Not translated — click to translate this page" });
+      el.createSpan({ text: L("Not translated — click to translate this page", "未翻译——点击翻译本页") });
       el.onclick = () => this.retryPage(pageIdx);
     }
   }
@@ -345,7 +346,7 @@ export class BilingualView extends ItemView {
   private retryPage(pageIdx: number): void {
     const pdfPath = this.store?.pdfPath;
     if (!pdfPath || !this.file) {
-      new Notice("This page needs a vision re-import: run “Import PDF and translate” again.");
+      new Notice(L("This page needs a vision re-import: run “Import PDF and translate” again.", "此页需要重新视觉导入：请再次运行「导入 PDF 并翻译」。"));
       return;
     }
     void this.plugin.retryPdfPage(pdfPath, pageIdx + 1, this.file);
@@ -374,13 +375,13 @@ export class BilingualView extends ItemView {
       this.scheduleMarkdown(el, stored.translated);
     } else if (stored && stored.status === "failed") {
       el.addClass("is-failed");
-      el.createSpan({ text: `⚠ ${stored.error ?? "translation failed"} — click to retry` });
+      el.createSpan({ text: `⚠ ${stored.error ?? L("translation failed", "翻译失败")} — ${L("click to retry", "点击重试")}` });
       el.onclick = () => {
         void this.plugin.translateFileInteractive(this.file!, { blockIndexes: [block.index] });
       };
     } else {
       el.addClass("is-untranslated");
-      el.createSpan({ text: "Not translated — click to translate this page" });
+      el.createSpan({ text: L("Not translated — click to translate this page", "未翻译——点击翻译本页") });
       el.onclick = () => {
         void this.plugin.translateFileInteractive(this.file!, { pageNo: block.pageNo ?? undefined });
       };
@@ -477,7 +478,7 @@ export class BilingualView extends ItemView {
     if (!this.doc) return;
     const idx = this.doc.pages.findIndex((p) => p.pageNo === pageNo);
     if (idx === -1) {
-      new Notice(`Page ${pageNo} not found.`);
+      new Notice(L(`Page ${pageNo} not found.`, `未找到第 ${pageNo} 页。`));
       return;
     }
     this.currentPage = idx;

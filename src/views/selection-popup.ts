@@ -3,6 +3,7 @@ import type { ParallelReaderPlugin } from "../main";
 import { appendGlossaryEntry } from "../core/glossary";
 import type { LookupResult } from "../engines/types";
 import { countWords } from "../util";
+import { L } from "../i18n";
 
 /**
  * Selection translation: floating icon on text selection, popup with
@@ -67,7 +68,7 @@ export class SelectionPopupManager {
   async translateSelectionCommand(): Promise<void> {
     const text = this.currentSelectionText();
     if (!text) {
-      new Notice("Select some text first.");
+      new Notice(L("Select some text first.", "请先选中一段文字。"));
       return;
     }
     const sel = window.getSelection();
@@ -93,7 +94,7 @@ export class SelectionPopupManager {
   private showPopup(text: string, anchorRect: DOMRect): void {
     this.dismiss();
     const popup = document.body.createDiv({ cls: "parallel-reader-popup is-loading" });
-    popup.setText("Translating…");
+    popup.setText(L("Translating…", "翻译中…"));
     this.positionPopup(popup, anchorRect);
     this.popupEl = popup;
 
@@ -118,7 +119,7 @@ export class SelectionPopupManager {
         if (this.popupEl !== popup) return;
         popup.removeClass("is-loading");
         popup.empty();
-        popup.createDiv({ cls: "parallel-reader-popup-error", text: `Translation failed: ${e.message}` });
+        popup.createDiv({ cls: "parallel-reader-popup-error", text: L("Translation failed:", "翻译失败：") + ` ${e.message}` });
       });
   }
 
@@ -160,26 +161,26 @@ export class SelectionPopupManager {
 
     const actions = popup.createDiv({ cls: "parallel-reader-popup-actions" });
     if (termLike) {
-      const leaveBtn = actions.createEl("button", { text: "Don't translate this term" });
+      const leaveBtn = actions.createEl("button", { text: L("Don't translate this term", "此术语不翻译") });
       leaveBtn.onclick = async () => {
         await appendGlossaryEntry(this.app, this.plugin.settings.glossaryPath, text, "");
-        new Notice(`Added "${text}" to glossary (keep original).`);
+        new Notice(L(`Added "${text}" to glossary (keep original).`, `已将 "${text}" 加入术语表（保留原文）。`));
         this.dismiss();
       };
-      const mapBtn = actions.createEl("button", { text: "Translate this term as…" });
+      const mapBtn = actions.createEl("button", { text: L("Translate this term as…", "此术语译为…") });
       mapBtn.onclick = () => {
         this.renderMappingInput(popup, text, anchorRect, result);
       };
     }
-    const copyBtn = actions.createEl("button", { text: "Copy" });
+    const copyBtn = actions.createEl("button", { text: L("Copy", "复制") });
     copyBtn.onclick = async () => {
       await navigator.clipboard.writeText(result.kind === "dict" ? result.senses.map((s) => s.def).join("; ") : result.text);
-      new Notice("Copied.");
+      new Notice(L("Copied.", "已复制。"));
     };
     if (termLike) {
       popup.createDiv({
         cls: "parallel-reader-popup-hint",
-        text: "Glossary changes take effect on newly translated blocks.",
+        text: L("Glossary changes take effect on newly translated blocks.", "术语表变更仅对之后翻译的段落生效。"),
       });
     }
   }
@@ -187,18 +188,18 @@ export class SelectionPopupManager {
   private renderMappingInput(popup: HTMLElement, term: string, anchorRect: DOMRect, result: LookupResult): void {
     const suggestion = result.kind === "dict" ? result.senses[0]?.def ?? "" : result.text;
     popup.empty();
-    const input = popup.createEl("input", { type: "text", attr: { placeholder: `Translation for "${term}"` } });
+    const input = popup.createEl("input", { type: "text", attr: { placeholder: L(`Translation for "${term}"`, `"${term}" 的译文`) } });
     input.value = suggestion.split(/[;；,，]/)[0]?.trim() ?? "";
     const actions = popup.createDiv({ cls: "parallel-reader-popup-actions" });
-    const save = actions.createEl("button", { text: "Save", cls: "mod-cta" });
+    const save = actions.createEl("button", { text: L("Save", "保存"), cls: "mod-cta" });
     save.onclick = async () => {
       const mapping = input.value.trim();
       if (!mapping) return;
       await appendGlossaryEntry(this.app, this.plugin.settings.glossaryPath, term, mapping);
-      new Notice(`Added "${term}" → "${mapping}" to glossary.`);
+      new Notice(L(`Added "${term}" → "${mapping}" to glossary.`, `已将 "${term}" → "${mapping}" 加入术语表。`));
       this.dismiss();
     };
-    const cancel = actions.createEl("button", { text: "Cancel" });
+    const cancel = actions.createEl("button", { text: L("Cancel", "取消") });
     cancel.onclick = () => this.dismiss();
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") save.click();

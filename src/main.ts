@@ -30,6 +30,7 @@ import { SelectionPopupManager } from "./views/selection-popup";
 import { DEFAULT_EXPORT_OPTIONS, exportBilingualDoc } from "./export";
 import { importPdf, retryPdfPage, type PdfMode } from "./pdf/importer";
 import { syncPdfViewerPage as syncPdfViewerPageImpl } from "./pdf/pdf-sync";
+import { L, configureUiLanguage } from "./i18n";
 
 interface TranslateFilter {
   pageNo?: number;
@@ -59,15 +60,20 @@ export class ParallelReaderPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    this.applyUiLanguage();
     this.addSettingTab(new ParallelReaderSettingTab(this.app, this));
 
     this.registerView(BILINGUAL_VIEW_TYPE, (leaf) => new BilingualView(leaf, this));
     this.selectionPopups = new SelectionPopupManager(this.app, this);
     this.selectionPopups.register();
 
-    this.addRibbonIcon("languages", "Parallel Reader: open bilingual view", () => {
-      void this.activateBilingualView();
-    });
+    this.addRibbonIcon(
+      "languages",
+      L("Parallel Reader: open bilingual view", "Parallel Reader：打开双语对照视图"),
+      () => {
+        void this.activateBilingualView();
+      }
+    );
 
     this.registerCommands();
     this.registerEvent(
@@ -75,31 +81,44 @@ export class ParallelReaderPlugin extends Plugin {
         const sel = editor.getSelection();
         if (!sel) return;
         menu.addItem((item) =>
-          item.setTitle("Translate selection").setIcon("languages").onClick(() => {
-            void this.selectionPopups.translateSelectionCommand();
-          })
+          item
+            .setTitle(L("Translate selection", "划词翻译"))
+            .setIcon("languages")
+            .onClick(() => {
+              void this.selectionPopups.translateSelectionCommand();
+            })
         );
         menu.addItem((item) =>
-          item.setTitle("Add selection to glossary (keep original)").onClick(async () => {
-            const { appendGlossaryEntry } = await import("./core/glossary");
-            await appendGlossaryEntry(this.app, this.settings.glossaryPath, sel.trim(), "");
-            new Notice(`Added "${sel.trim()}" to glossary (keep original).`);
-          })
+          item
+            .setTitle(L("Add selection to glossary (keep original)", "将选中词加入术语表（保留原文）"))
+            .onClick(async () => {
+              const { appendGlossaryEntry } = await import("./core/glossary");
+              await appendGlossaryEntry(this.app, this.settings.glossaryPath, sel.trim(), "");
+              new Notice(
+                L(`Added "${sel.trim()}" to glossary (keep original).`, `已将 "${sel.trim()}" 加入术语表（保留原文）。`)
+              );
+            })
         );
       })
     );
   }
 
+  /** Apply the UI-language setting to the L() helper. */
+  applyUiLanguage(): void {
+    const momentRef = (window as unknown as { moment?: { locale(): string } }).moment;
+    configureUiLanguage(this.settings.uiLanguage, momentRef?.locale());
+  }
+
   private registerCommands(): void {
     this.addCommand({
       id: "open-bilingual-view",
-      name: "Open bilingual view for current note",
+      name: L("Open bilingual view for current note", "为当前笔记打开双语对照视图"),
       callback: () => void this.activateBilingualView(),
     });
 
     this.addCommand({
       id: "translate-file",
-      name: "Translate current note (background)",
+      name: L("Translate current note (background)", "翻译当前笔记（后台）"),
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
@@ -110,13 +129,13 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "translate-folder",
-      name: "Translate all notes in a folder (background)",
+      name: L("Translate all notes in a folder (background)", "翻译整个文件夹的全部笔记（后台）"),
       callback: () => new FolderPickModal(this.app, this).open(),
     });
 
     this.addCommand({
       id: "translate-selection",
-      name: "Translate selection",
+      name: L("Translate selection", "划词翻译"),
       checkCallback: (checking) => {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) return false;
@@ -127,7 +146,7 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "goto-page",
-      name: "Jump to page in bilingual view",
+      name: L("Jump to page in bilingual view", "在对照视图中跳转到指定页"),
       checkCallback: (checking) => {
         const view = this.getActiveBilingualView();
         if (!view) return false;
@@ -138,7 +157,7 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "export-bilingual",
-      name: "Export interleaved bilingual document",
+      name: L("Export interleaved bilingual document", "导出交错双语文档"),
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
@@ -149,13 +168,13 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "open-glossary",
-      name: "Open glossary",
+      name: L("Open glossary", "打开术语表"),
       callback: () => this.openGlossaryFile(),
     });
 
     this.addCommand({
       id: "add-selection-to-glossary",
-      name: "Add selection to glossary (keep original)",
+      name: L("Add selection to glossary (keep original)", "将选中词加入术语表（保留原文）"),
       checkCallback: (checking) => {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) return false;
@@ -164,7 +183,7 @@ export class ParallelReaderPlugin extends Plugin {
             const { appendGlossaryEntry } = await import("./core/glossary");
             const term = sel.toString().trim();
             await appendGlossaryEntry(this.app, this.settings.glossaryPath, term, "");
-            new Notice(`Added "${term}" to glossary (keep original).`);
+            new Notice(L(`Added "${term}" to glossary (keep original).`, `已将 "${term}" 加入术语表（保留原文）。`));
           })();
         }
         return true;
@@ -173,7 +192,7 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "import-pdf",
-      name: "Import PDF and translate",
+      name: L("Import PDF and translate", "导入 PDF 并翻译"),
       checkCallback: (checking) => {
         if (!checking) new PdfImportModal(this.app, this).open();
         return true;
@@ -182,12 +201,12 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "stop-pdf-import",
-      name: "Stop PDF import",
+      name: L("Stop PDF import", "停止 PDF 导入"),
       checkCallback: (checking) => {
         if (!this.pdfImportActive) return false;
         if (!checking) {
           this.pdfImportAbort = true;
-          new Notice("Stopping PDF import — nothing will be saved.", 6000);
+          new Notice(L("Stopping PDF import — nothing will be saved.", "正在停止 PDF 导入——不会保存任何内容。"), 6000);
         }
         return true;
       },
@@ -195,21 +214,21 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addCommand({
       id: "queue-toggle",
-      name: "Pause / resume translation queue",
+      name: L("Pause / resume translation queue", "暂停 / 继续翻译队列"),
       callback: () => {
         if (!this.queueRunning) {
-          new Notice("No translation running.");
+          new Notice(L("No translation running.", "当前没有正在进行的翻译。"));
           return;
         }
         this.queuePaused = !this.queuePaused;
-        new Notice(this.queuePaused ? "Translation paused." : "Translation resumed.");
+        new Notice(this.queuePaused ? L("Translation paused.", "翻译已暂停。") : L("Translation resumed.", "翻译已继续。"));
         this.updateStatusBar();
       },
     });
 
     this.addCommand({
       id: "queue-show",
-      name: "Show translation queue and retry failures",
+      name: L("Show translation queue and retry failures", "显示翻译队列并重试失败段落"),
       callback: () => new QueueModal(this.app, this).open(),
     });
   }
@@ -220,6 +239,7 @@ export class ParallelReaderPlugin extends Plugin {
     const stored = await this.loadData();
     this.settings = { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
     this.settings.maskTargets = stored?.maskTargets ?? [...DEFAULT_SETTINGS.maskTargets];
+    this.settings.uiLanguage = this.settings.uiLanguage ?? "auto";
   }
 
   async saveSettings(): Promise<void> {
@@ -264,7 +284,13 @@ export class ParallelReaderPlugin extends Plugin {
           ? Boolean(s.anthropicApiKey && s.anthropicModel)
           : Boolean(s.geminiApiKey && s.geminiModel);
     if (!ok) {
-      new Notice("Configure a translation engine (API key, model) in Parallel Reader settings first.", 8000);
+      new Notice(
+        L(
+          "Configure a translation engine (API key, model) in Parallel Reader settings first.",
+          "请先在 Parallel Reader 设置中配置翻译引擎（API 密钥、模型）。"
+        ),
+        8000
+      );
     }
     return ok;
   }
@@ -283,7 +309,10 @@ export class ParallelReaderPlugin extends Plugin {
     if (vision) {
       const { preflightVision } = await import("./pdf/importer");
       await preflightVision(engine);
-      return `Vision model reachable (${engine.id}, ${this.settings.visionModel || "main model"}).`;
+      return L(
+        `Vision model reachable (${engine.id}, ${this.settings.visionModel || "main model"}).`,
+        `视觉模型连接正常（${engine.id}，${this.settings.visionModel || "主模型"}）。`
+      );
     }
     const res = await engine.translate({
       items: [{ index: 1, text: "The quick brown fox jumps over the lazy dog." }],
@@ -313,7 +342,7 @@ export class ParallelReaderPlugin extends Plugin {
       return;
     }
     if (!target || target.extension !== "md") {
-      new Notice("Open a markdown note first.");
+      new Notice(L("Open a markdown note first.", "请先打开一个 Markdown 笔记。"));
       return;
     }
     const existing = this.app.workspace.getLeavesOfType(BILINGUAL_VIEW_TYPE);
@@ -348,7 +377,7 @@ export class ParallelReaderPlugin extends Plugin {
   async translateFileInteractive(file: TFile, filter: TranslateFilter = {}): Promise<void> {
     if (!this.assertEngineConfigured()) return;
     if (this.queueRunning) {
-      new Notice("A translation is already running. It has been queued.");
+      new Notice(L("A translation is already running. It has been queued.", "已有翻译任务在运行，已加入队列。"));
       this.queueFiles.push(file);
       this.queueFilter = filter;
       return;
@@ -357,15 +386,20 @@ export class ParallelReaderPlugin extends Plugin {
     try {
       plan = await this.getTranslator().prepare(file);
     } catch (e) {
-      new Notice(`Failed to read ${file.path}: ${(e as Error).message}`);
+      new Notice(L(`Failed to read ${file.path}:`, `读取 ${file.path} 失败：`) + ` ${(e as Error).message}`);
       return;
     }
     if (plan.store.mode === "page") {
-      new Notice("This document came from a PDF vision import — retry pages from the bilingual view.");
+      new Notice(
+        L(
+          "This document came from a PDF vision import — retry pages from the bilingual view.",
+          "此文档来自 PDF 视觉导入——请在双语对照视图中重试单页。"
+        )
+      );
       return;
     }
     if (plan.pending.length === 0) {
-      new Notice("Everything is already translated (cache up to date).");
+      new Notice(L("Everything is already translated (cache up to date).", "全部内容已翻译（缓存最新）。"));
       this.refreshViewsFor(file.path);
       return;
     }
@@ -439,7 +473,7 @@ export class ParallelReaderPlugin extends Plugin {
       } catch (e) {
         // Fatal engine error (key/balance/quota): stop the queue, notify once.
         this.queueFiles = [];
-        new Notice(`Translation stopped: ${(e as Error).message}`, 10000);
+        new Notice(L("Translation stopped:", "翻译已停止：") + ` ${(e as Error).message}`, 10000);
         this.queueFailures.push({ file, indexes: plan.pending.map((b) => b.index), error: (e as Error).message });
         continue;
       }
@@ -469,7 +503,7 @@ export class ParallelReaderPlugin extends Plugin {
     const doc = await finalizeDoc(segment(file, content, markerRegex, this.settings.maskTargets));
     const store = await this.getStoreManager().load(file);
     if (!store) {
-      new Notice("No translation cache for this note. Translate it first.");
+      new Notice(L("No translation cache for this note. Translate it first.", "此笔记没有翻译缓存，请先翻译。"));
       return;
     }
     await exportBilingualDoc(this.app, doc, store, DEFAULT_EXPORT_OPTIONS);
@@ -483,7 +517,7 @@ export class ParallelReaderPlugin extends Plugin {
       return;
     }
     const template =
-      "# Glossary\n\n| Term | Translation or LEAVE |\n| --- | --- |\n| betweenness centrality | LEAVE |\n| Docker | LEAVE |\n";
+      "# Glossary 术语表\n\n| Term 术语 | Translation or LEAVE 译文或保留 |\n| --- | --- |\n| betweenness centrality | LEAVE |\n| Docker | LEAVE |\n";
     void this.app.vault.create(path, template).then((f) => this.app.workspace.getLeaf().openFile(f));
   }
 
@@ -508,19 +542,19 @@ export class ParallelReaderPlugin extends Plugin {
   async retryPdfPage(pdfPath: string, pageNo: number, mdFile: TFile): Promise<void> {
     const pdfFile = this.app.vault.getFileByPath(normalizePath(pdfPath));
     if (!pdfFile) {
-      new Notice("Original PDF not found in the vault.");
+      new Notice(L("Original PDF not found in the vault.", "库中找不到原始 PDF。"));
       return;
     }
     if (!this.assertEngineConfigured()) return;
-    new Notice(`Re-transcribing page ${pageNo}…`);
+    new Notice(L(`Re-transcribing page ${pageNo}…`, `正在重新转录第 ${pageNo} 页…`));
     try {
       const ok = await retryPdfPage(this.app, this, pdfFile, mdFile, pageNo);
       if (ok) {
-        new Notice(`Page ${pageNo} re-translated.`);
+        new Notice(L(`Page ${pageNo} re-translated.`, `第 ${pageNo} 页已重新翻译。`));
         this.refreshViewsFor(mdFile.path);
       }
     } catch (e) {
-      new Notice(`Page retry failed: ${(e as Error).message}`, 8000);
+      new Notice(L("Page retry failed:", "单页重试失败：") + ` ${(e as Error).message}`, 8000);
     }
   }
 
@@ -537,7 +571,7 @@ export class ParallelReaderPlugin extends Plugin {
     }
     if (this.queueRunning) {
       const state = this.queuePaused ? "⏸ " : "";
-      this.statusBarItem.setText(`${state}Parallel Reader: ${this.queueProgress || "starting…"}`);
+      this.statusBarItem.setText(`${state}Parallel Reader: ${this.queueProgress || L("starting…", "启动中…")}`);
       this.statusBarItem.show();
     } else if (this.pdfProgressText) {
       this.statusBarItem.setText(`Parallel Reader: ${this.pdfProgressText}`);
@@ -560,7 +594,7 @@ class EstimateModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText("Translate — cost estimate");
+    this.titleEl.setText(L("Translate — cost estimate", "翻译 — 成本预估"));
     const t = this.contentEl.createEl("table", { cls: "parallel-reader-estimate-table" });
     const row = (k: string, v: string) => {
       const tr = t.createEl("tr");
@@ -569,25 +603,28 @@ class EstimateModal extends Modal {
     };
     const inTok = Math.round(this.plan.estimate.inChars / 3.6);
     const outTok = Math.round(this.plan.estimate.outChars / 3.6);
-    row("File", this.plan.file.basename);
-    row("Blocks to translate", String(this.plan.estimate.blocks));
+    row(L("File", "文件"), this.plan.file.basename);
+    row(L("Blocks to translate", "待翻译段落数"), String(this.plan.estimate.blocks));
     row(
-      "Pages",
-      this.plan.doc.hasPageMarkers ? String(this.plan.doc.pages.length) : "no page markers"
+      L("Pages", "页数"),
+      this.plan.doc.hasPageMarkers ? String(this.plan.doc.pages.length) : L("no page markers", "无页码标记")
     );
-    row("Estimated tokens", `${inTok.toLocaleString()} in + ${outTok.toLocaleString()} out`);
+    row(L("Estimated tokens", "预计 token"), `${inTok.toLocaleString()} in + ${outTok.toLocaleString()} out`);
     this.contentEl.createEl("p", {
       cls: "parallel-reader-progress",
-      text: "Estimates use chars/3.6. Already-translated blocks are skipped (incremental cache).",
+      text: L(
+        "Estimates use chars/3.6. Already-translated blocks are skipped (incremental cache).",
+        "按字符数/3.6 估算。已翻译的段落自动跳过（增量缓存）。"
+      ),
     });
     new Setting(this.contentEl)
       .addButton((b) =>
-        b.setButtonText("Start translating").setCta().onClick(() => {
+        b.setButtonText(L("Start translating", "开始翻译")).setCta().onClick(() => {
           this.close();
           this.onConfirm();
         })
       )
-      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+      .addButton((b) => b.setButtonText(L("Cancel", "取消")).onClick(() => this.close()));
   }
 }
 
@@ -600,10 +637,10 @@ class PageJumpModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText("Jump to page");
+    this.titleEl.setText(L("Jump to page", "跳转到页码"));
     const input = this.contentEl.createEl("input", { type: "number", attr: { min: "1" } });
     input.addClass("parallel-reader-page-input");
-    input.placeholder = "Page number";
+    input.placeholder = L("Page number", "页码");
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         const n = parseInt(input.value, 10);
@@ -619,11 +656,11 @@ class PageJumpModal extends Modal {
 
 class FolderPickModal extends FuzzySuggestModal<TFolder> {
   constructor(
-    app: Plugin["app"],
+    app: App,
     private readonly plugin: ParallelReaderPlugin
   ) {
     super(app);
-    this.setPlaceholder("Pick a folder to translate (all .md inside, recursively)");
+    this.setPlaceholder(L("Pick a folder to translate (all .md inside, recursively)", "选择要翻译的文件夹（递归包含所有 .md）"));
   }
 
   getItems(): TFolder[] {
@@ -639,25 +676,28 @@ class FolderPickModal extends FuzzySuggestModal<TFolder> {
       .getMarkdownFiles()
       .filter((f) => f.path.startsWith(folder.path === "/" ? "/" : folder.path + "/"));
     if (files.length === 0) {
-      new Notice("No markdown files in that folder.");
+      new Notice(L("No markdown files in that folder.", "该文件夹内没有 Markdown 笔记。"));
       return;
     }
     const totalChars = files.reduce((n, f) => n + f.stat.size, 0);
     const ok = await new Promise<boolean>((resolve) => {
       const modal = new Modal(this.app);
-      modal.titleEl.setText("Translate folder");
+      modal.titleEl.setText(L("Translate folder", "翻译文件夹"));
       modal.contentEl.createEl("p", {
-        text: `${files.length} note(s), ~${Math.round(totalChars / 3.6).toLocaleString()} tokens estimated. Continue?`,
+        text: L(
+          `${files.length} note(s), ~${Math.round(totalChars / 3.6).toLocaleString()} tokens estimated. Continue?`,
+          `${files.length} 篇笔记，预计约 ${Math.round(totalChars / 3.6).toLocaleString()} tokens。继续吗？`
+        ),
       });
       new Setting(modal.contentEl)
         .addButton((b) =>
-          b.setButtonText("Start").setCta().onClick(() => {
+          b.setButtonText(L("Start", "开始")).setCta().onClick(() => {
             modal.close();
             resolve(true);
           })
         )
         .addButton((b) =>
-          b.setButtonText("Cancel").onClick(() => {
+          b.setButtonText(L("Cancel", "取消")).onClick(() => {
             modal.close();
             resolve(false);
           })
@@ -670,39 +710,46 @@ class FolderPickModal extends FuzzySuggestModal<TFolder> {
 
 class QueueModal extends Modal {
   constructor(
-    app: Plugin["app"],
+    app: App,
     private readonly plugin: ParallelReaderPlugin
   ) {
     super(app);
   }
 
   onOpen(): void {
-    this.titleEl.setText("Translation queue");
+    this.titleEl.setText(L("Translation queue", "翻译队列"));
     const { contentEl } = this;
     if (this.plugin.queueRunning) {
-      contentEl.createEl("p", { text: `Running: ${this.plugin.queueProgress}` });
+      contentEl.createEl("p", { text: `${L("Running:", "运行中：")} ${this.plugin.queueProgress}` });
       new Setting(contentEl).addButton((b) =>
-        b.setButtonText(this.plugin.queuePaused ? "Resume" : "Pause").onClick(async () => {
+        b.setButtonText(this.plugin.queuePaused ? L("Resume", "继续") : L("Pause", "暂停")).onClick(async () => {
           this.plugin.queuePaused = !this.plugin.queuePaused;
           this.close();
         })
       );
     } else {
-      contentEl.createEl("p", { text: "Nothing running." });
+      contentEl.createEl("p", { text: L("Nothing running.", "当前没有任务。") });
     }
 
     const failures = this.plugin.queueFailures;
     if (failures.length === 0) return;
-    contentEl.createEl("h3", { text: `Failed blocks (${failures.reduce((n, f) => n + f.indexes.length, 0)})` });
+    contentEl.createEl("h3", {
+      text: L(
+        `Failed blocks (${failures.reduce((n, f) => n + f.indexes.length, 0)})`,
+        `失败段落（${failures.reduce((n, f) => n + f.indexes.length, 0)}）`
+      ),
+    });
     const list = contentEl.createDiv({ cls: "parallel-reader-modal-list" });
     for (const f of failures.slice(0, 30)) {
       const item = list.createDiv({ cls: "parallel-reader-failed-item" });
-      item.createDiv({ text: `${f.file.path} — block(s) ${f.indexes.slice(0, 8).join(", ")}${f.indexes.length > 8 ? "…" : ""}` });
+      item.createDiv({
+        text: `${f.file.path} — ${L("block(s)", "段落")} ${f.indexes.slice(0, 8).join(", ")}${f.indexes.length > 8 ? "…" : ""}`,
+      });
       item.createDiv({ cls: "err", text: f.error });
     }
     new Setting(contentEl).addButton((b) =>
       b
-        .setButtonText("Retry failed")
+        .setButtonText(L("Retry failed", "重试失败项"))
         .setCta()
         .onClick(() => {
           const files = [...new Set(this.plugin.queueFailures.map((f) => f.file))];
@@ -728,12 +775,12 @@ class PdfImportModal extends Modal {
   }
 
   onOpen(): void {
-    this.titleEl.setText("Import PDF and translate");
+    this.titleEl.setText(L("Import PDF and translate", "导入 PDF 并翻译"));
     const { contentEl } = this;
 
     let pathInput: HTMLInputElement | null = null;
     new Setting(contentEl)
-      .setName("PDF file")
+      .setName(L("PDF file", "PDF 文件"))
       .addText((t) => {
         t.setPlaceholder("path/to/book.pdf");
         if (this.pdfPath) t.setValue(this.pdfPath);
@@ -741,7 +788,7 @@ class PdfImportModal extends Modal {
         t.onChange((v) => (this.pdfPath = v.trim()));
       })
       .addExtraButton((b) =>
-        b.setIcon("file-search").setTooltip("Browse").onClick(() => {
+        b.setIcon("file-search").setTooltip(L("Browse", "浏览")).onClick(() => {
           new PdfPickModal(this.app, (f) => {
             this.pdfPath = f.path;
             if (pathInput) pathInput.value = f.path;
@@ -750,14 +797,19 @@ class PdfImportModal extends Modal {
       );
 
     new Setting(contentEl)
-      .setName("Mode")
-      .setDesc("Text: fast, cheap; formulas may suffer. Vision: per-page image → LaTeX transcription + translation (accurate, pricier).")
+      .setName(L("Mode", "模式"))
+      .setDesc(
+        L(
+          "Text: fast, cheap; formulas may suffer. Vision: per-page image → LaTeX transcription + translation (accurate, pricier).",
+          "文本：快、便宜，公式可能受损。视觉：逐页图像 → LaTeX 转录 + 翻译（精准、较贵）。"
+        )
+      )
       .addDropdown((dd) =>
         dd
           .addOptions({
-            ask: "Use default from settings",
-            text: "Text extraction",
-            vision: "Vision LLM",
+            ask: L("Use default from settings", "使用设置中的默认值"),
+            text: L("Text extraction", "文本提取"),
+            vision: L("Vision LLM", "视觉 LLM"),
           })
           .setValue("ask")
           .onChange((v) => (this.mode = v as PdfMode | "ask"))
@@ -765,12 +817,12 @@ class PdfImportModal extends Modal {
 
     new Setting(contentEl).addButton((b) =>
       b
-        .setButtonText("Import")
+        .setButtonText(L("Import", "导入"))
         .setCta()
         .onClick(async () => {
           const file = this.app.vault.getFileByPath(normalizePath(this.pdfPath));
           if (!file || file.extension !== "pdf") {
-            new Notice("Pick a PDF inside the vault first.");
+            new Notice(L("Pick a PDF inside the vault first.", "请先选择库内的一个 PDF 文件。"));
             return;
           }
           if (!this.plugin.assertEngineConfigured()) return;
@@ -785,19 +837,25 @@ class PdfImportModal extends Modal {
             try {
               await this.plugin.testEngineConnection(true);
             } catch (e) {
-              new Notice(`导入前检查未通过：${(e as Error).message}`, 10000);
+              new Notice(L("Pre-import check failed:", "导入前检查未通过：") + ` ${(e as Error).message}`, 10000);
               return;
             }
           }
           if (this.plugin.pdfImportActive) {
-            new Notice("A PDF import is already running (one at a time — a second would double the cost). Use “Stop PDF import” to cancel it first.", 8000);
+            new Notice(
+              L(
+                "A PDF import is already running (one at a time — a second would double the cost). Use “Stop PDF import” to cancel it first.",
+                "已有 PDF 导入在运行（同时只能一个，否则双倍花费）。请先用「停止 PDF 导入」取消。"
+              ),
+              8000
+            );
             return;
           }
           this.close();
           this.plugin.pdfImportActive = true;
           this.plugin.pdfImportAbort = false;
-          new Notice(`Importing ${file.name} (${mode} mode)…`);
-          this.plugin.pdfProgressText = `${file.basename}: starting…`;
+          new Notice(L(`Importing ${file.name} (${mode} mode)…`, `正在导入 ${file.name}（${mode} 模式）…`));
+          this.plugin.pdfProgressText = `${file.basename}: ${L("starting…", "启动中…")}`;
           this.plugin.updateStatusBarPublic();
           try {
             const result = await importPdf(
@@ -806,7 +864,7 @@ class PdfImportModal extends Modal {
               file,
               mode,
               (page, total) => {
-                this.plugin.pdfProgressText = `${file.basename}: page ${page}/${total}`;
+                this.plugin.pdfProgressText = `${file.basename}: ${L("page", "页")} ${page}/${total}`;
                 this.plugin.updateStatusBarPublic();
               },
               async (pages, m) => {
@@ -818,14 +876,14 @@ class PdfImportModal extends Modal {
                 });
               }
             );
-            new Notice(`Imported to ${result.mdFile.path}.`);
+            new Notice(L(`Imported to ${result.mdFile.path}.`, `已导入到 ${result.mdFile.path}。`));
             await this.plugin.activateBilingualView(result.mdFile);
             if (mode === "text") {
               // Text mode produced only the markdown; start the normal translation pipeline.
               await this.plugin.translateFileInteractive(result.mdFile);
             }
           } catch (e) {
-            new Notice(`PDF import failed: ${(e as Error).message}`, 8000);
+            new Notice(L("PDF import failed:", "PDF 导入失败：") + ` ${(e as Error).message}`, 8000);
           } finally {
             this.plugin.pdfProgressText = null;
             this.plugin.pdfImportActive = false;
@@ -854,7 +912,7 @@ class PdfEstimateModal extends Modal {
   private bookName: string;
 
   onOpen(): void {
-    this.titleEl.setText("Vision import — cost estimate");
+    this.titleEl.setText(L("Vision import — cost estimate", "视觉导入 — 成本预估"));
     const t = this.contentEl.createEl("table", { cls: "parallel-reader-estimate-table" });
     const row = (k: string, v: string) => {
       const tr = t.createEl("tr");
@@ -864,21 +922,30 @@ class PdfEstimateModal extends Modal {
     // Per page at scale 2: image ≈ 2k tokens, transcription + translation ≈ 2.5k output tokens.
     const perPage = 4500;
     const totalTokens = perPage * this.pages;
-    row("File", this.bookName);
-    row("Pages", String(this.pages));
-    row("Estimate per page", `≈ ${perPage.toLocaleString()} tokens (image + transcription + translation)`);
-    row("Estimated total", `≈ ${(totalTokens / 10000).toFixed(1)} 万 tokens`);
+    row(L("File", "文件"), this.bookName);
+    row(L("Pages", "页数"), String(this.pages));
+    row(
+      L("Estimate per page", "每页预计"),
+      L(`≈ ${perPage.toLocaleString()} tokens (image + transcription + translation)`, `≈ ${perPage.toLocaleString()} tokens（图像 + 转录 + 翻译）`)
+    );
+    row(L("Estimated total", "预计总量"), `≈ ${(totalTokens / 10000).toFixed(1)} ${L("万 tokens", "万 tokens")}`);
     this.contentEl.createEl("p", {
       cls: "parallel-reader-progress",
-      text: "Cost = tokens × your model's price (check the provider's pricing page). Cancel here and nothing is spent.",
+      text: L(
+        "Cost = tokens × your model's price (check the provider's pricing page). Cancel here and nothing is spent.",
+        "费用 = tokens × 你的模型单价（见服务商定价页）。在此取消则不产生任何花费。"
+      ),
     });
     this.contentEl.createEl("p", {
       cls: "parallel-reader-progress",
-      text: "The import runs in the background — keep using Obsidian as usual. Progress appears in the bottom-right status bar (“Parallel Reader: … page N/total”); you can stop anytime with the “Stop PDF import” command (a stopped import saves nothing).",
+      text: L(
+        "The import runs in the background — keep using Obsidian as usual. Progress appears in the bottom-right status bar (“Parallel Reader: … page N/total”); you can stop anytime with the “Stop PDF import” command (a stopped import saves nothing).",
+        "导入在后台运行——可照常使用 Obsidian。进度显示在右下角状态栏（“Parallel Reader: … 页 N/总数”）；随时可用「停止 PDF 导入」命令取消（取消则不保存）。"
+      ),
     });
     new Setting(this.contentEl)
       .addButton((b) =>
-        b.setButtonText("Start import").setCta().onClick(() => {
+        b.setButtonText(L("Start import", "开始导入")).setCta().onClick(() => {
           if (this.decided) return;
           this.decided = true;
           this.close();
@@ -886,7 +953,7 @@ class PdfEstimateModal extends Modal {
         })
       )
       .addButton((b) =>
-        b.setButtonText("Cancel").onClick(() => {
+        b.setButtonText(L("Cancel", "取消")).onClick(() => {
           if (this.decided) return;
           this.decided = true;
           this.close();
@@ -903,11 +970,11 @@ class PdfEstimateModal extends Modal {
 
 class PdfPickModal extends FuzzySuggestModal<TFile> {
   constructor(
-    app: Plugin["app"],
+    app: App,
     private readonly onPick: (f: TFile) => void
   ) {
     super(app);
-    this.setPlaceholder("Pick a PDF");
+    this.setPlaceholder(L("Pick a PDF", "选择一个 PDF"));
   }
 
   getItems(): TFile[] {

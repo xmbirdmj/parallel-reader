@@ -9,6 +9,7 @@ import { resolvePageMarkerRegex } from "./presets";
 import { TranslationStore } from "./store";
 import type { Block, SegmentedDoc, TranslationStoreData } from "./types";
 import { estimateTokens, sleep } from "../util";
+import { L } from "../i18n";
 
 export interface TranslationPlan {
   file: TFile;
@@ -266,9 +267,9 @@ export function packBatches(blocks: Block[], charLimit: number, blockLimit: numb
 /** Show a concise completion notice. */
 export function notifyDone(failures: BatchFailure[]): void {
   if (failures.length === 0) {
-    new Notice("Parallel Reader: translation finished.");
+    new Notice(L("Parallel Reader: translation finished.", "Parallel Reader：翻译完成。"));
   } else {
     const blocks = failures.reduce((n, f) => n + f.indexes.length, 0);
-    new Notice(`Parallel Reader: finished with ${blocks} failed block(s). Open the queue modal to retry.`, 8000);
+    new Notice(L(`Parallel Reader: finished with ${blocks} failed block(s). Open the queue modal to retry.`, `Parallel Reader：完成，${blocks} 个段落失败。可打开队列面板重试。`), 8000);
   }
 }
