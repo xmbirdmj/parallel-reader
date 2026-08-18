@@ -4,7 +4,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const vaultPluginDir = join(root, "..", "my-wiki", ".obsidian", "plugins", "parallel-reader");
+const vaultPluginDir = join(root, "..", "my-wiki", ".obsidian", "plugins", "pagesync-translate");
 
 if (!existsSync(vaultPluginDir)) {
   mkdirSync(vaultPluginDir, { recursive: true });

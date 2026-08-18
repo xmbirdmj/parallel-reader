@@ -70,7 +70,7 @@ export class ParallelReaderPlugin extends Plugin {
 
     this.addRibbonIcon(
       "languages",
-      L("Parallel Reader: open bilingual view", "Parallel Reader：打开双语对照视图"),
+      L("PageSync Translate: open bilingual view", "PageSync Translate：打开双语对照视图"),
       () => {
         void this.activateBilingualView();
       }
@@ -309,8 +309,8 @@ export class ParallelReaderPlugin extends Plugin {
     if (!ok) {
       new Notice(
         L(
-          "Configure a translation engine (API key, model) in Parallel Reader settings first.",
-          "请先在 Parallel Reader 设置中配置翻译引擎（API 密钥、模型）。"
+          "Configure a translation engine (API key, model) in PageSync Translate settings first.",
+          "请先在 PageSync Translate 设置中配置翻译引擎（API 密钥、模型）。"
         ),
         8000
       );
@@ -684,15 +684,15 @@ export class ParallelReaderPlugin extends Plugin {
   private updateStatusBar(): void {
     if (!this.statusBarItem) {
       this.statusBarItem = this.addStatusBarItem();
-      this.statusBarItem.addClass("parallel-reader-statusbar");
+      this.statusBarItem.addClass("pagesync-translate-statusbar");
       this.statusBarItem.onclick = () => new QueueModal(this.app, this).open();
     }
     if (this.queueRunning) {
       const state = this.queuePaused ? "⏸ " : "";
-      this.statusBarItem.setText(`${state}Parallel Reader: ${this.queueProgress || L("starting…", "启动中…")}`);
+      this.statusBarItem.setText(`${state}PageSync Translate: ${this.queueProgress || L("starting…", "启动中…")}`);
       this.statusBarItem.show();
     } else if (this.pdfProgressText) {
-      this.statusBarItem.setText(`Parallel Reader: ${this.pdfProgressText}`);
+      this.statusBarItem.setText(`PageSync Translate: ${this.pdfProgressText}`);
       this.statusBarItem.show();
     } else {
       this.statusBarItem.hide();
@@ -713,7 +713,7 @@ class EstimateModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText(L("Translate — cost estimate", "翻译 — 成本预估"));
-    const t = this.contentEl.createEl("table", { cls: "parallel-reader-estimate-table" });
+    const t = this.contentEl.createEl("table", { cls: "pagesync-translate-estimate-table" });
     const row = (k: string, v: string) => {
       const tr = t.createEl("tr");
       tr.createEl("td", { text: k });
@@ -729,7 +729,7 @@ class EstimateModal extends Modal {
     );
     row(L("Estimated tokens", "预计 token"), `${inTok.toLocaleString()} in + ${outTok.toLocaleString()} out`);
     this.contentEl.createEl("p", {
-      cls: "parallel-reader-progress",
+      cls: "pagesync-translate-progress",
       text: L(
         "Estimates use chars/3.6. Already-translated blocks are skipped (incremental cache).",
         "按字符数/3.6 估算。已翻译的段落自动跳过（增量缓存）。"
@@ -757,7 +757,7 @@ class PageJumpModal extends Modal {
   onOpen(): void {
     this.titleEl.setText(L("Jump to page", "跳转到页码"));
     const input = this.contentEl.createEl("input", { type: "number", attr: { min: "1" } });
-    input.addClass("parallel-reader-page-input");
+    input.addClass("pagesync-translate-page-input");
     input.placeholder = L("Page number", "页码");
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
@@ -857,9 +857,9 @@ class QueueModal extends Modal {
         `失败段落（${failures.reduce((n, f) => n + f.indexes.length, 0)}）`
       ),
     });
-    const list = contentEl.createDiv({ cls: "parallel-reader-modal-list" });
+    const list = contentEl.createDiv({ cls: "pagesync-translate-modal-list" });
     for (const f of failures.slice(0, 30)) {
-      const item = list.createDiv({ cls: "parallel-reader-failed-item" });
+      const item = list.createDiv({ cls: "pagesync-translate-failed-item" });
       item.createDiv({
         text: `${f.file.path} — ${L("block(s)", "段落")} ${f.indexes.slice(0, 8).join(", ")}${f.indexes.length > 8 ? "…" : ""}`,
       });
@@ -1037,7 +1037,7 @@ class PdfEstimateModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText(L("Vision import — cost estimate", "视觉导入 — 成本预估"));
-    const t = this.contentEl.createEl("table", { cls: "parallel-reader-estimate-table" });
+    const t = this.contentEl.createEl("table", { cls: "pagesync-translate-estimate-table" });
     const row = (k: string, v: string) => {
       const tr = t.createEl("tr");
       tr.createEl("td", { text: k });
@@ -1054,17 +1054,17 @@ class PdfEstimateModal extends Modal {
     );
     row(L("Estimated total", "预计总量"), `≈ ${(totalTokens / 10000).toFixed(1)} ${L("万 tokens", "万 tokens")}`);
     this.contentEl.createEl("p", {
-      cls: "parallel-reader-progress",
+      cls: "pagesync-translate-progress",
       text: L(
         "Cost = tokens × your model's price (check the provider's pricing page). Cancel here and nothing is spent.",
         "费用 = tokens × 你的模型单价（见服务商定价页）。在此取消则不产生任何花费。"
       ),
     });
     this.contentEl.createEl("p", {
-      cls: "parallel-reader-progress",
+      cls: "pagesync-translate-progress",
       text: L(
-        "The import runs in the background — keep using Obsidian as usual. Progress appears in the bottom-right status bar (“Parallel Reader: … page N/total”); you can stop anytime with the “Stop PDF import” command (a stopped import saves nothing).",
-        "导入在后台运行——可照常使用 Obsidian。进度显示在右下角状态栏（“Parallel Reader: … 页 N/总数”）；随时可用「停止 PDF 导入」命令取消（取消则不保存）。"
+        "The import runs in the background — keep using Obsidian as usual. Progress appears in the bottom-right status bar (“PageSync Translate: … page N/total”); you can stop anytime with the “Stop PDF import” command (a stopped import saves nothing).",
+        "导入在后台运行——可照常使用 Obsidian。进度显示在右下角状态栏（“PageSync Translate: … 页 N/总数”）；随时可用「停止 PDF 导入」命令取消（取消则不保存）。"
       ),
     });
     new Setting(this.contentEl)

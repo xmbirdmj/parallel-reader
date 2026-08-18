@@ -25,7 +25,7 @@ function createScopedWorker(): PdfWorkerLike {
     const lib = pdfjsLib as unknown as {
       PDFWorker: new (opts: { name?: string }) => PdfWorkerLike;
     };
-    return new lib.PDFWorker({ name: "parallel-reader-pdf" });
+    return new lib.PDFWorker({ name: "pagesync-translate-pdf" });
   } finally {
     if (saved === undefined) delete g.pdfjsWorker;
     else g.pdfjsWorker = saved;

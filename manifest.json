@@ -1,7 +1,7 @@
 {
-  "id": "parallel-reader",
-  "name": "Parallel Reader",
-  "version": "1.0.0",
+  "id": "pagesync-translate",
+  "name": "PageSync Translate",
+  "version": "1.0.1",
   "minAppVersion": "1.5.0",
   "description": "Translate books and papers into Chinese with page-aligned bilingual side-by-side reading, formula-safe LaTeX handling, and glossary control.",
   "author": "xmbirdmj",

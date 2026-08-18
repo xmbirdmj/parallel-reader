@@ -1,6 +1,6 @@
 {
-  "name": "parallel-reader",
-  "version": "1.0.0",
+  "name": "pagesync-translate",
+  "version": "1.0.1",
   "description": "Translate books and papers into Chinese with page-aligned bilingual side-by-side reading, formula-safe LaTeX handling, and glossary control.",
   "main": "main.js",
   "type": "module",

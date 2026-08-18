@@ -73,7 +73,7 @@ export class SelectionPopupManager {
     const anchor = sel.anchorNode;
     const el = anchor instanceof Element ? anchor : anchor?.parentElement ?? null;
     // Markdown content (edit/reading view) and our bilingual view panes.
-    if (!el?.closest(".markdown-source-view, .markdown-reading-view, .parallel-reader-view")) return null;
+    if (!el?.closest(".markdown-source-view, .markdown-reading-view, .pagesync-translate-view")) return null;
     return text;
   }
 
@@ -86,7 +86,7 @@ export class SelectionPopupManager {
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return;
 
-    const icon = doc.body.createDiv({ cls: "parallel-reader-selbtn" });
+    const icon = doc.body.createDiv({ cls: "pagesync-translate-selbtn" });
     setIcon(icon, "languages");
     icon.style.left = `${Math.max(8, rect.left + rect.width / 2 - 14)}px`;
     icon.style.top = `${Math.max(8, rect.bottom + 6)}px`;
@@ -129,14 +129,14 @@ export class SelectionPopupManager {
 
   private showPopup(text: string, anchorRect: DOMRect, doc: Document): void {
     this.dismiss();
-    const popup = doc.body.createDiv({ cls: "parallel-reader-popup is-loading" });
+    const popup = doc.body.createDiv({ cls: "pagesync-translate-popup is-loading" });
     popup.setText(L("Translating…", "翻译中…"));
     this.positionPopup(popup, anchorRect, doc);
     this.popupEl = popup;
 
     // Click outside dismisses (same window).
     const onDown = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement | null)?.closest(".parallel-reader-popup, .parallel-reader-selbtn")) {
+      if (!(e.target as HTMLElement | null)?.closest(".pagesync-translate-popup, .pagesync-translate-selbtn")) {
         this.dismiss();
         doc.removeEventListener("mousedown", onDown, true);
       }
@@ -155,7 +155,7 @@ export class SelectionPopupManager {
         if (this.popupEl !== popup) return;
         popup.removeClass("is-loading");
         popup.empty();
-        popup.createDiv({ cls: "parallel-reader-popup-error", text: L("Translation failed:", "翻译失败：") + ` ${e.message}` });
+        popup.createDiv({ cls: "pagesync-translate-popup-error", text: L("Translation failed:", "翻译失败：") + ` ${e.message}` });
       });
   }
 
@@ -186,11 +186,11 @@ export class SelectionPopupManager {
 
     if (result.kind === "dict") {
       const head = popup.createDiv();
-      head.createSpan({ cls: "parallel-reader-popup-term", text: result.term || text });
-      if (result.phonetic) head.createSpan({ cls: "parallel-reader-popup-phonetic", text: result.phonetic });
+      head.createSpan({ cls: "pagesync-translate-popup-term", text: result.term || text });
+      if (result.phonetic) head.createSpan({ cls: "pagesync-translate-popup-phonetic", text: result.phonetic });
       for (const sense of result.senses.slice(0, 5)) {
         const line = popup.createDiv({
-          cls: "parallel-reader-popup-sense parallel-reader-popup-sense-pick",
+          cls: "pagesync-translate-popup-sense pagesync-translate-popup-sense-pick",
           attr: { title: L("Click to save this as the term's translation", "点击将此义项存为术语译法") },
         });
         if (sense.pos) line.createSpan({ cls: "pos", text: sense.pos });
@@ -200,15 +200,15 @@ export class SelectionPopupManager {
         };
       }
       for (const ex of (result.examples ?? []).slice(0, 2)) {
-        const box = popup.createDiv({ cls: "parallel-reader-popup-example" });
+        const box = popup.createDiv({ cls: "pagesync-translate-popup-example" });
         box.createDiv({ text: ex.en });
         box.createDiv({ text: ex.zh });
       }
     } else {
-      popup.createDiv({ cls: "parallel-reader-popup-translation", text: result.text });
+      popup.createDiv({ cls: "pagesync-translate-popup-translation", text: result.text });
     }
 
-    const actions = popup.createDiv({ cls: "parallel-reader-popup-actions" });
+    const actions = popup.createDiv({ cls: "pagesync-translate-popup-actions" });
     if (termLike) {
       const leaveBtn = actions.createEl("button", { text: L("Don't translate this term", "此术语不翻译") });
       leaveBtn.onclick = async () => {
@@ -228,7 +228,7 @@ export class SelectionPopupManager {
     };
     if (termLike) {
       popup.createDiv({
-        cls: "parallel-reader-popup-hint",
+        cls: "pagesync-translate-popup-hint",
         text: L("Glossary changes take effect on newly translated blocks.", "术语表变更仅对之后翻译的段落生效。"),
       });
     }
@@ -246,7 +246,7 @@ export class SelectionPopupManager {
     popup.empty();
     const input = popup.createEl("input", { type: "text", attr: { placeholder: L(`Translation for "${term}"`, `"${term}" 的译文`) } });
     input.value = suggestion.split(/[;；,，]/)[0]?.trim() ?? "";
-    const actions = popup.createDiv({ cls: "parallel-reader-popup-actions" });
+    const actions = popup.createDiv({ cls: "pagesync-translate-popup-actions" });
     const save = actions.createEl("button", { text: L("Save", "保存"), cls: "mod-cta" });
     save.onclick = async () => {
       const mapping = input.value.trim();

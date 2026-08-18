@@ -1,15 +1,15 @@
-/* Parallel Reader — styles. All colors go through Obsidian CSS variables. */
+/* PageSync Translate — styles. All colors go through Obsidian CSS variables. */
 
 /* ===== Layout ===== */
 
-.parallel-reader-view {
+.pagesync-translate-view {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
 }
 
-.parallel-reader-toolbar {
+.pagesync-translate-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -18,27 +18,27 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.parallel-reader-toolbar .parallel-reader-spacer {
+.pagesync-translate-toolbar .pagesync-translate-spacer {
   flex: 1 1 auto;
 }
 
-.parallel-reader-progress {
+.pagesync-translate-progress {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
   white-space: nowrap;
 }
 
-.parallel-reader-body {
+.pagesync-translate-body {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.parallel-reader-body.is-vertical {
+.pagesync-translate-body.is-vertical {
   flex-direction: column;
 }
 
-.parallel-reader-pane {
+.pagesync-translate-pane {
   flex: 1 1 50%;
   min-width: 0;
   min-height: 0;
@@ -51,23 +51,23 @@
   user-select: text;
 }
 
-.parallel-reader-body:not(.is-vertical) .parallel-reader-pane:first-child {
+.pagesync-translate-body:not(.is-vertical) .pagesync-translate-pane:first-child {
   border-right: 1px solid var(--background-modifier-border);
 }
 
-.parallel-reader-body.is-vertical .parallel-reader-pane:first-child {
+.pagesync-translate-body.is-vertical .pagesync-translate-pane:first-child {
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.parallel-reader-pane.is-trans .parallel-reader-block {
+.pagesync-translate-pane.is-trans .pagesync-translate-block {
   color: var(--text-normal);
 }
 
-.parallel-reader-pane.is-original .parallel-reader-block {
+.pagesync-translate-pane.is-original .pagesync-translate-block {
   color: var(--text-normal);
 }
 
-.parallel-reader-pane-title {
+.pagesync-translate-pane-title {
   position: sticky;
   top: calc(-1 * var(--size-4-4));
   z-index: 5;
@@ -82,60 +82,60 @@
   letter-spacing: 0.05em;
 }
 
-.parallel-reader-hidden {
+.pagesync-translate-hidden {
   display: none !important;
 }
 
 /* ===== Reader appearance ===== */
 
-.parallel-reader-view {
+.pagesync-translate-view {
   --pr-font-size: 16px;
   --pr-line-height: 1.7;
 }
 
-.parallel-reader-pane {
+.pagesync-translate-pane {
   font-size: var(--pr-font-size);
   line-height: var(--pr-line-height);
   transition: background-color 200ms ease, color 200ms ease;
 }
 
 /* Paper follows the Obsidian theme. */
-.parallel-reader-theme-paper .parallel-reader-pane {
+.pagesync-translate-theme-paper .pagesync-translate-pane {
   background: var(--background-primary);
   color: var(--text-normal);
 }
 
 /* Fixed reading palettes (WeChat-Reading style). */
-.parallel-reader-theme-sepia .parallel-reader-pane {
+.pagesync-translate-theme-sepia .pagesync-translate-pane {
   background: #f2ead3;
   color: #433d33;
 }
 
-.parallel-reader-theme-green .parallel-reader-pane {
+.pagesync-translate-theme-green .pagesync-translate-pane {
   background: #cfe8d0;
   color: #2c3a30;
 }
 
-.parallel-reader-theme-night .parallel-reader-pane {
+.pagesync-translate-theme-night .pagesync-translate-pane {
   background: #15171c;
   color: #b7bcc4;
 }
 
 /* Let headings/links inherit the palette on the fixed themes. */
-.parallel-reader-theme-sepia .parallel-reader-pane :is(h1, h2, h3, h4, h5, h6, a, strong),
-.parallel-reader-theme-green .parallel-reader-pane :is(h1, h2, h3, h4, h5, h6, a, strong),
-.parallel-reader-theme-night .parallel-reader-pane :is(h1, h2, h3, h4, h5, h6, a, strong) {
+.pagesync-translate-theme-sepia .pagesync-translate-pane :is(h1, h2, h3, h4, h5, h6, a, strong),
+.pagesync-translate-theme-green .pagesync-translate-pane :is(h1, h2, h3, h4, h5, h6, a, strong),
+.pagesync-translate-theme-night .pagesync-translate-pane :is(h1, h2, h3, h4, h5, h6, a, strong) {
   color: inherit;
 }
 
-.parallel-reader-theme-night .parallel-reader-pane .parallel-reader-block code,
-.parallel-reader-theme-night .parallel-reader-pane .parallel-reader-block pre {
+.pagesync-translate-theme-night .pagesync-translate-pane .pagesync-translate-block code,
+.pagesync-translate-theme-night .pagesync-translate-pane .pagesync-translate-block pre {
   background: var(--background-secondary);
 }
 
 /* ===== Aa settings popover ===== */
 
-.parallel-reader-readersettings {
+.pagesync-translate-readersettings {
   position: absolute;
   top: calc(var(--size-4-4) + 42px);
   right: var(--size-4-4);
@@ -151,25 +151,25 @@
   box-shadow: var(--shadow-l);
 }
 
-.parallel-reader-rs-row {
+.pagesync-translate-rs-row {
   display: flex;
   align-items: center;
   gap: var(--size-2-3);
 }
 
-.parallel-reader-rs-label {
+.pagesync-translate-rs-label {
   flex: 0 0 72px;
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
 
-.parallel-reader-rs-value {
+.pagesync-translate-rs-value {
   min-width: 2.2em;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.parallel-reader-rs-chip {
+.pagesync-translate-rs-chip {
   padding: var(--size-2-1) var(--size-2-3);
   border-radius: var(--radius-s);
   background: var(--background-modifier-hover);
@@ -178,12 +178,12 @@
   font-size: var(--font-ui-small);
 }
 
-.parallel-reader-rs-chip.is-active {
+.pagesync-translate-rs-chip.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
 
-.parallel-reader-rs-swatch {
+.pagesync-translate-rs-swatch {
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -191,7 +191,7 @@
   cursor: pointer;
 }
 
-.parallel-reader-rs-swatch.is-active {
+.pagesync-translate-rs-swatch.is-active {
   border-color: var(--interactive-accent);
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
@@ -199,25 +199,25 @@
 
 /* ===== Blocks ===== */
 
-.parallel-reader-block {
+.pagesync-translate-block {
   margin: 0 0 var(--size-2-3);
 }
 
-.parallel-reader-block > *:first-child {
+.pagesync-translate-block > *:first-child {
   margin-top: 0;
 }
 
-.parallel-reader-block > *:last-child {
+.pagesync-translate-block > *:last-child {
   margin-bottom: 0;
 }
 
-.parallel-reader-block.is-untranslated {
+.pagesync-translate-block.is-untranslated {
   position: relative;
   color: var(--text-faint);
   font-style: italic;
 }
 
-.parallel-reader-block.is-failed {
+.pagesync-translate-block.is-failed {
   padding: var(--size-2-2);
   border-radius: var(--radius-s);
   background: var(--background-modifier-error);
@@ -225,23 +225,23 @@
   font-style: normal;
 }
 
-.parallel-reader-block.is-warn {
+.pagesync-translate-block.is-warn {
   border-left: 2px solid var(--text-warning);
   padding-left: var(--size-2-2);
 }
 
-.parallel-reader-block.is-blocked {
+.pagesync-translate-block.is-blocked {
   color: var(--text-muted);
 }
 
-.parallel-reader-block code,
-.parallel-reader-block pre {
+.pagesync-translate-block code,
+.pagesync-translate-block pre {
   overflow-x: auto;
 }
 
 /* ===== Page divider ===== */
 
-.parallel-reader-page-divider {
+.pagesync-translate-page-divider {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
@@ -250,21 +250,21 @@
   font-size: var(--font-ui-smaller);
 }
 
-.parallel-reader-page-divider::before,
-.parallel-reader-page-divider::after {
+.pagesync-translate-page-divider::before,
+.pagesync-translate-page-divider::after {
   content: "";
   flex: 1 1 auto;
   height: 1px;
   background: var(--background-modifier-border);
 }
 
-.parallel-reader-page-divider.is-active {
+.pagesync-translate-page-divider.is-active {
   color: var(--text-accent);
 }
 
 /* ===== Selection popup ===== */
 
-.parallel-reader-selbtn {
+.pagesync-translate-selbtn {
   position: absolute;
   z-index: var(--layer-popover);
   width: 28px;
@@ -280,14 +280,14 @@
   cursor: pointer;
 }
 
-.parallel-reader-selbtn:hover,
-.parallel-reader-selbtn.is-active {
+.pagesync-translate-selbtn:hover,
+.pagesync-translate-selbtn.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
   border-color: var(--interactive-accent);
 }
 
-.parallel-reader-popup {
+.pagesync-translate-popup {
   position: absolute;
   z-index: var(--layer-popover);
   max-width: 420px;
@@ -303,37 +303,37 @@
   font-size: var(--font-ui-medium);
 }
 
-.parallel-reader-popup .parallel-reader-popup-term {
+.pagesync-translate-popup .pagesync-translate-popup-term {
   font-size: var(--font-ui-larger);
   font-weight: var(--font-bold);
 }
 
-.parallel-reader-popup .parallel-reader-popup-phonetic {
+.pagesync-translate-popup .pagesync-translate-popup-phonetic {
   color: var(--text-muted);
   margin-left: var(--size-2-2);
   font-size: var(--font-ui-small);
 }
 
-.parallel-reader-popup .parallel-reader-popup-sense {
+.pagesync-translate-popup .pagesync-translate-popup-sense {
   margin: var(--size-2-1) 0;
 }
 
-.parallel-reader-popup .parallel-reader-popup-sense .pos {
+.pagesync-translate-popup .pagesync-translate-popup-sense .pos {
   color: var(--text-accent);
   font-style: italic;
   margin-right: var(--size-2-2);
 }
 
-.parallel-reader-popup .parallel-reader-popup-sense-pick {
+.pagesync-translate-popup .pagesync-translate-popup-sense-pick {
   cursor: pointer;
   border-radius: var(--radius-s);
 }
 
-.parallel-reader-popup .parallel-reader-popup-sense-pick:hover {
+.pagesync-translate-popup .pagesync-translate-popup-sense-pick:hover {
   background: var(--background-modifier-hover);
 }
 
-.parallel-reader-popup .parallel-reader-popup-example {
+.pagesync-translate-popup .pagesync-translate-popup-example {
   margin: var(--size-2-2) 0;
   padding-left: var(--size-4-2);
   border-left: 2px solid var(--background-modifier-border);
@@ -341,11 +341,11 @@
   font-size: var(--font-ui-small);
 }
 
-.parallel-reader-popup .parallel-reader-popup-translation {
+.pagesync-translate-popup .pagesync-translate-popup-translation {
   line-height: var(--line-height-normal);
 }
 
-.parallel-reader-popup .parallel-reader-popup-actions {
+.pagesync-translate-popup .pagesync-translate-popup-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-2-2);
@@ -354,49 +354,49 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.parallel-reader-popup .parallel-reader-popup-hint {
+.pagesync-translate-popup .pagesync-translate-popup-hint {
   margin-top: var(--size-2-2);
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
 }
 
-.parallel-reader-popup .parallel-reader-popup-error {
+.pagesync-translate-popup .pagesync-translate-popup-error {
   color: var(--text-error);
 }
 
-.parallel-reader-popup.is-loading {
+.pagesync-translate-popup.is-loading {
   color: var(--text-muted);
 }
 
 /* ===== Queue / status ===== */
 
-.parallel-reader-statusbar {
+.pagesync-translate-statusbar {
   color: var(--text-muted);
   cursor: pointer;
 }
 
-.parallel-reader-modal-list {
+.pagesync-translate-modal-list {
   max-height: 40vh;
   overflow-y: auto;
   padding-right: var(--size-2-2);
 }
 
-.parallel-reader-modal-list .parallel-reader-failed-item {
+.pagesync-translate-modal-list .pagesync-translate-failed-item {
   padding: var(--size-2-2) 0;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.parallel-reader-modal-list .parallel-reader-failed-item .err {
+.pagesync-translate-modal-list .pagesync-translate-failed-item .err {
   color: var(--text-error);
   font-size: var(--font-ui-small);
   margin-top: var(--size-1-2);
 }
 
-.parallel-reader-estimate-table {
+.pagesync-translate-estimate-table {
   width: 100%;
   margin: var(--size-4-2) 0;
 }
 
-.parallel-reader-estimate-table td {
+.pagesync-translate-estimate-table td {
   padding: var(--size-1-2) var(--size-2-3);
 }

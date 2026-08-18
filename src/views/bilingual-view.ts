@@ -17,7 +17,7 @@ import type { LayoutMode, PaneMode } from "../settings";
 import { debounce, sha256 } from "../util";
 import { L } from "../i18n";
 
-export const BILINGUAL_VIEW_TYPE = "parallel-reader-view";
+export const BILINGUAL_VIEW_TYPE = "pagesync-translate-view";
 
 class PaneState {
   readonly blocks: HTMLElement[] = [];
@@ -69,7 +69,7 @@ export class BilingualView extends ItemView {
   }
 
   getDisplayText(): string {
-    return this.file ? `${this.file.basename} · Parallel Reader` : "Parallel Reader";
+    return this.file ? `${this.file.basename} · PageSync Translate` : "PageSync Translate";
   }
 
   getIcon(): string {
@@ -91,11 +91,11 @@ export class BilingualView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.contentEl.empty();
-    this.contentEl.addClass("parallel-reader-view");
-    this.toolbarEl = this.contentEl.createDiv({ cls: "parallel-reader-toolbar" });
-    this.bodyEl = this.contentEl.createDiv({ cls: "parallel-reader-body" });
-    this.originalPane = new PaneState(this.bodyEl.createDiv({ cls: "parallel-reader-pane is-original" }));
-    this.translationPane = new PaneState(this.bodyEl.createDiv({ cls: "parallel-reader-pane is-trans" }));
+    this.contentEl.addClass("pagesync-translate-view");
+    this.toolbarEl = this.contentEl.createDiv({ cls: "pagesync-translate-toolbar" });
+    this.bodyEl = this.contentEl.createDiv({ cls: "pagesync-translate-body" });
+    this.originalPane = new PaneState(this.bodyEl.createDiv({ cls: "pagesync-translate-pane is-original" }));
+    this.translationPane = new PaneState(this.bodyEl.createDiv({ cls: "pagesync-translate-pane is-trans" }));
     this.attachScrollSync(this.originalPane, this.translationPane);
     this.attachScrollSync(this.translationPane, this.originalPane);
     this.applyLayout();
@@ -104,7 +104,7 @@ export class BilingualView extends ItemView {
     this.registerDomEvent(document, "mousedown", (evt: MouseEvent) => {
       if (!this.readerSettingsEl) return;
       const t = evt.target as HTMLElement | null;
-      if (t?.closest(".parallel-reader-readersettings")) return;
+      if (t?.closest(".pagesync-translate-readersettings")) return;
       if (t?.closest('[data-pr-action="toggle-readersettings"]')) return;
       this.closeReaderSettings();
     });
@@ -145,9 +145,9 @@ export class BilingualView extends ItemView {
     this.contentEl.style.setProperty("--pr-font-size", `${s.readerFontSize}px`);
     this.contentEl.style.setProperty("--pr-line-height", String(s.readerLineHeight));
     for (const t of ["paper", "sepia", "green", "night"] as const) {
-      this.contentEl.removeClass(`parallel-reader-theme-${t}`);
+      this.contentEl.removeClass(`pagesync-translate-theme-${t}`);
     }
-    this.contentEl.addClass(`parallel-reader-theme-${s.readerTheme}`);
+    this.contentEl.addClass(`pagesync-translate-theme-${s.readerTheme}`);
   }
 
   private closeReaderSettings(): void {
@@ -161,13 +161,13 @@ export class BilingualView extends ItemView {
       return;
     }
     const s = this.plugin.settings;
-    const pop = this.toolbarEl.createDiv({ cls: "parallel-reader-readersettings" });
+    const pop = this.toolbarEl.createDiv({ cls: "pagesync-translate-readersettings" });
 
     // Font size row: A- 16 A+
-    const fontRow = pop.createDiv({ cls: "parallel-reader-rs-row" });
-    fontRow.createSpan({ cls: "parallel-reader-rs-label", text: L("Font size", "字体大小") });
+    const fontRow = pop.createDiv({ cls: "pagesync-translate-rs-row" });
+    fontRow.createSpan({ cls: "pagesync-translate-rs-label", text: L("Font size", "字体大小") });
     const smaller = fontRow.createEl("button", { text: "A−", cls: "clickable-icon" });
-    const sizeLabel = fontRow.createSpan({ cls: "parallel-reader-rs-value", text: `${s.readerFontSize}` });
+    const sizeLabel = fontRow.createSpan({ cls: "pagesync-translate-rs-value", text: `${s.readerFontSize}` });
     const larger = fontRow.createEl("button", { text: "A+", cls: "clickable-icon" });
     const setSize = async (delta: number) => {
       s.readerFontSize = Math.min(24, Math.max(12, s.readerFontSize + delta));
@@ -179,8 +179,8 @@ export class BilingualView extends ItemView {
     larger.onclick = () => void setSize(1);
 
     // Line height row: compact / normal / loose.
-    const lhRow = pop.createDiv({ cls: "parallel-reader-rs-row" });
-    lhRow.createSpan({ cls: "parallel-reader-rs-label", text: L("Line height", "行距") });
+    const lhRow = pop.createDiv({ cls: "pagesync-translate-rs-row" });
+    lhRow.createSpan({ cls: "pagesync-translate-rs-label", text: L("Line height", "行距") });
     for (const [value, label] of [
       ["1.5", L("Compact", "紧凑")],
       ["1.7", L("Normal", "标准")],
@@ -188,7 +188,7 @@ export class BilingualView extends ItemView {
     ] as const) {
       const b = lhRow.createEl("button", {
         text: label,
-        cls: s.readerLineHeight === parseFloat(value) ? "parallel-reader-rs-chip is-active" : "parallel-reader-rs-chip",
+        cls: s.readerLineHeight === parseFloat(value) ? "pagesync-translate-rs-chip is-active" : "pagesync-translate-rs-chip",
       });
       b.onclick = async () => {
         s.readerLineHeight = parseFloat(value);
@@ -200,8 +200,8 @@ export class BilingualView extends ItemView {
     }
 
     // Theme row: paper / sepia / green / night swatches.
-    const themeRow = pop.createDiv({ cls: "parallel-reader-rs-row" });
-    themeRow.createSpan({ cls: "parallel-reader-rs-label", text: L("Theme", "主题") });
+    const themeRow = pop.createDiv({ cls: "pagesync-translate-rs-row" });
+    themeRow.createSpan({ cls: "pagesync-translate-rs-label", text: L("Theme", "主题") });
     for (const [value, label, swatch] of [
       ["paper", L("Paper", "纸张"), "var(--background-primary)"],
       ["sepia", L("Sepia", "米黄"), "#f2ead3"],
@@ -209,7 +209,7 @@ export class BilingualView extends ItemView {
       ["night", L("Night", "夜间"), "#15171c"],
     ] as const) {
       const b = themeRow.createEl("button", {
-        cls: s.readerTheme === value ? "parallel-reader-rs-swatch is-active" : "parallel-reader-rs-swatch",
+        cls: s.readerTheme === value ? "pagesync-translate-rs-swatch is-active" : "pagesync-translate-rs-swatch",
         attr: { "aria-label": label, title: label },
       });
       b.style.background = swatch;
@@ -227,8 +227,8 @@ export class BilingualView extends ItemView {
 
   private renderEmpty(): void {
     this.originalPane.el.createEl("p", {
-      cls: "parallel-reader-block is-untranslated",
-      text: L("Open a markdown note, then run “Parallel Reader: Open bilingual view”.", "请先打开一个 Markdown 笔记，再运行「打开双语对照视图」。"),
+      cls: "pagesync-translate-block is-untranslated",
+      text: L("Open a markdown note, then run “PageSync Translate: Open bilingual view”.", "请先打开一个 Markdown 笔记，再运行「打开双语对照视图」。"),
     });
   }
 
@@ -280,7 +280,7 @@ export class BilingualView extends ItemView {
     this.progressEl = null;
 
     if (!this.doc || !this.file) {
-      tb.createSpan({ cls: "parallel-reader-progress", text: L("No document", "未打开文档") });
+      tb.createSpan({ cls: "pagesync-translate-progress", text: L("No document", "未打开文档") });
       return;
     }
 
@@ -349,9 +349,9 @@ export class BilingualView extends ItemView {
       next.onclick = () => this.gotoPageDelta(1);
     }
 
-    tb.createDiv({ cls: "parallel-reader-spacer" });
+    tb.createDiv({ cls: "pagesync-translate-spacer" });
 
-    this.progressEl = tb.createSpan({ cls: "parallel-reader-progress" });
+    this.progressEl = tb.createSpan({ cls: "pagesync-translate-progress" });
     this.updateProgress();
 
     if (this.store?.mode === "page") {
@@ -420,8 +420,8 @@ export class BilingualView extends ItemView {
       pane.blocks.length = 0;
     }
 
-    this.originalPane.el.createDiv({ cls: "parallel-reader-pane-title", text: L("Original", "原文") });
-    this.translationPane.el.createDiv({ cls: "parallel-reader-pane-title", text: L("Translation", "译文") });
+    this.originalPane.el.createDiv({ cls: "pagesync-translate-pane-title", text: L("Original", "原文") });
+    this.translationPane.el.createDiv({ cls: "pagesync-translate-pane-title", text: L("Translation", "译文") });
 
     const pageLevel = this.store?.mode === "page";
     this.blockToPage.clear();
@@ -433,8 +433,8 @@ export class BilingualView extends ItemView {
     for (const [pageIdx, page] of pageEntries) {
       if (!this.pagedMode) {
         const label = page.pageNo !== null ? L(`Page ${page.pageNo}`, `第 ${page.pageNo} 页`) : L("Front matter", "前言");
-        this.originalPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label, attr: { "data-page-idx": String(pageIdx) } });
-        this.translationPane.el.createDiv({ cls: "parallel-reader-page-divider", text: label, attr: { "data-page-idx": String(pageIdx) } });
+        this.originalPane.el.createDiv({ cls: "pagesync-translate-page-divider", text: label, attr: { "data-page-idx": String(pageIdx) } });
+        this.translationPane.el.createDiv({ cls: "pagesync-translate-page-divider", text: label, attr: { "data-page-idx": String(pageIdx) } });
       }
       for (const block of page.blocks) {
         this.renderBlock(this.originalPane, block, "original");
@@ -455,7 +455,7 @@ export class BilingualView extends ItemView {
   /** Page-granular translation rendering for PDF vision imports. */
   private renderPageTranslation(pageIdx: number, page: { blocks: Block[]; pageNo: number | null }): void {
     const el = this.translationPane.el.createDiv({
-      cls: "parallel-reader-block",
+      cls: "pagesync-translate-block",
       attr: { "data-index": `page-${pageIdx}`, "data-page-idx": String(pageIdx) },
     });
     this.translationPane.blocks.push(el);
@@ -485,13 +485,13 @@ export class BilingualView extends ItemView {
   }
 
   private applyPaneMode(): void {
-    this.originalPane.el.toggleClass("parallel-reader-hidden", this.paneMode === "translation");
-    this.translationPane.el.toggleClass("parallel-reader-hidden", this.paneMode === "original");
+    this.originalPane.el.toggleClass("pagesync-translate-hidden", this.paneMode === "translation");
+    this.translationPane.el.toggleClass("pagesync-translate-hidden", this.paneMode === "original");
   }
 
   private renderBlock(pane: PaneState, block: Block, side: "original" | "translation"): void {
     const el = pane.el.createDiv({
-      cls: "parallel-reader-block",
+      cls: "pagesync-translate-block",
       attr: { "data-index": String(block.index) },
     });
     pane.blocks.push(el);

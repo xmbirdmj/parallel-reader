@@ -1,4 +1,4 @@
-# Parallel Reader
+# PageSync Translate
 
 Translate books and papers into Chinese with **page-aligned bilingual side-by-side reading**, **formula-safe LaTeX handling**, and **glossary control** — then read original and translation locked together, scrolling in sync.
 
@@ -6,7 +6,7 @@ Translate books and papers into Chinese with **page-aligned bilingual side-by-si
 
 ## Why
 
-Existing translators produce a separate Chinese copy of a note. Parallel Reader is built for reading imported English books and papers inside Obsidian:
+Existing translators produce a separate Chinese copy of a note. PageSync Translate is built for reading imported English books and papers inside Obsidian:
 
 - **Page alignment** — documents with page markers (`[p.23]` etc.) are translated page by page; the reading view shows aligned page dividers on both sides and lets you jump to any original page.
 - **Formulas never break** — LaTeX (`$$…$$`, `$…$`), code blocks, wikilinks and images are masked into placeholders before the engine sees them and restored after, with automatic validation and retry when the model drops one.
@@ -19,7 +19,7 @@ Existing translators produce a separate Chinese copy of a note. Parallel Reader 
 
 ## Setup
 
-1. Enable the plugin, open **Settings → Parallel Reader**.
+1. Enable the plugin, open **Settings → PageSync Translate**.
 2. Pick a provider and enter your own API key:
    - **OpenAI-compatible** (default) — works with OpenAI, DeepSeek, Moonshot Kimi, Zhipu, SiliconFlow, Ollama and any `/chat/completions` endpoint (set Base URL + Model).
    - **Anthropic Claude** or **Google Gemini** — both support the vision mode used by PDF import.
@@ -89,7 +89,7 @@ npm run build      # production build
 
 ## 中文简介
 
-Parallel Reader 面向在 Obsidian 中阅读英文书籍/论文的场景：
+PageSync Translate 面向在 Obsidian 中阅读英文书籍/论文的场景：
 
 - **按页对照**：识别源文档中的页码标记（`[p.23]` 等），译文与原文按页对齐，可跳转任意原版页码
 - **公式不乱码**：`$$…$$`、`$…$`、代码块、wiki 链接在送入模型前用占位符保护，翻译后还原并校验，丢失自动重试
