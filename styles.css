@@ -86,6 +86,117 @@
   display: none !important;
 }
 
+/* ===== Reader appearance ===== */
+
+.parallel-reader-view {
+  --pr-font-size: 16px;
+  --pr-line-height: 1.7;
+}
+
+.parallel-reader-pane {
+  font-size: var(--pr-font-size);
+  line-height: var(--pr-line-height);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+/* Paper follows the Obsidian theme. */
+.parallel-reader-theme-paper .parallel-reader-pane {
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+/* Fixed reading palettes (WeChat-Reading style). */
+.parallel-reader-theme-sepia .parallel-reader-pane {
+  background: #f2ead3;
+  color: #433d33;
+}
+
+.parallel-reader-theme-green .parallel-reader-pane {
+  background: #cfe8d0;
+  color: #2c3a30;
+}
+
+.parallel-reader-theme-night .parallel-reader-pane {
+  background: #15171c;
+  color: #b7bcc4;
+}
+
+/* Let headings/links inherit the palette on the fixed themes. */
+.parallel-reader-theme-sepia .parallel-reader-pane :is(h1, h2, h3, h4, h5, h6, a, strong),
+.parallel-reader-theme-green .parallel-reader-pane :is(h1, h2, h3, h4, h5, h6, a, strong),
+.parallel-reader-theme-night .parallel-reader-pane :is(h1, h2, h3, h4, h5, h6, a, strong) {
+  color: inherit;
+}
+
+.parallel-reader-theme-night .parallel-reader-pane .parallel-reader-block code,
+.parallel-reader-theme-night .parallel-reader-pane .parallel-reader-block pre {
+  background: var(--background-secondary);
+}
+
+/* ===== Aa settings popover ===== */
+
+.parallel-reader-readersettings {
+  position: absolute;
+  top: calc(var(--size-4-4) + 42px);
+  right: var(--size-4-4);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  min-width: 300px;
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-l);
+}
+
+.parallel-reader-rs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-3);
+}
+
+.parallel-reader-rs-label {
+  flex: 0 0 72px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.parallel-reader-rs-value {
+  min-width: 2.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.parallel-reader-rs-chip {
+  padding: var(--size-2-1) var(--size-2-3);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+}
+
+.parallel-reader-rs-chip.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.parallel-reader-rs-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+
+.parallel-reader-rs-swatch.is-active {
+  border-color: var(--interactive-accent);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
 /* ===== Blocks ===== */
 
 .parallel-reader-block {

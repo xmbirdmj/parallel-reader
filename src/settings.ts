@@ -8,6 +8,7 @@ export type LayoutMode = "horizontal" | "vertical";
 export type PaneMode = "both" | "original" | "translation";
 export type PdfImportMode = "text" | "vision" | "ask";
 export type EngineId = "openai" | "anthropic" | "gemini";
+export type ReaderTheme = "paper" | "sepia" | "green" | "night";
 
 export interface ParallelReaderSettings {
   /** UI language: en / zh / bilingual / follow Obsidian. */
@@ -51,6 +52,10 @@ export interface ParallelReaderSettings {
   pagedMode: boolean;
   /** Selection translate: show the floating icon when text is selected. */
   popupAutoShowIcon: boolean;
+  /** Reader appearance (bilingual view): font size in px, line height, theme. */
+  readerFontSize: number;
+  readerLineHeight: number;
+  readerTheme: ReaderTheme;
 
   /** Storage. */
   cacheFolder: string;
@@ -90,6 +95,9 @@ export const DEFAULT_SETTINGS: ParallelReaderSettings = {
   paneMode: "both",
   pagedMode: false,
   popupAutoShowIcon: true,
+  readerFontSize: 16,
+  readerLineHeight: 1.7,
+  readerTheme: "paper",
 
   cacheFolder: ".bilingual",
 
@@ -502,6 +510,55 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
           s.popupAutoShowIcon = v;
           await this.plugin.saveSettings();
         })
+      );
+
+    el.createEl("h4", { text: L("Reader appearance", "阅读外观") });
+    new Setting(el)
+      .setName(L("Font size", "字体大小"))
+      .addSlider((sl) =>
+        sl
+          .setLimits(12, 24, 1)
+          .setValue(s.readerFontSize)
+          .setDynamicTooltip()
+          .onChange(async (v) => {
+            s.readerFontSize = v;
+            await this.plugin.saveSettings();
+            this.plugin.refreshReaderStyles();
+          })
+      );
+    new Setting(el)
+      .setName(L("Line height", "行距"))
+      .addDropdown((dd) =>
+        dd
+          .addOptions({
+            "1.5": L("Compact", "紧凑"),
+            "1.7": L("Normal", "标准"),
+            "2.0": L("Loose", "宽松"),
+          })
+          .setValue(String(s.readerLineHeight))
+          .onChange(async (v) => {
+            s.readerLineHeight = parseFloat(v);
+            await this.plugin.saveSettings();
+            this.plugin.refreshReaderStyles();
+          })
+      );
+    new Setting(el)
+      .setName(L("Reading theme", "阅读主题"))
+      .setDesc(L("Paper follows your Obsidian theme; the others are fixed reading palettes.", "纸张跟随 Obsidian 主题；其余为固定阅读配色。"))
+      .addDropdown((dd) =>
+        dd
+          .addOptions({
+            paper: L("Paper", "纸张"),
+            sepia: L("Sepia", "米黄"),
+            green: L("Eye-care green", "护眼绿"),
+            night: L("Night", "夜间"),
+          })
+          .setValue(s.readerTheme)
+          .onChange(async (v) => {
+            s.readerTheme = v as ReaderTheme;
+            await this.plugin.saveSettings();
+            this.plugin.refreshReaderStyles();
+          })
       );
   }
 

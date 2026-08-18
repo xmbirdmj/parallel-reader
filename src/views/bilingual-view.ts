@@ -99,6 +99,15 @@ export class BilingualView extends ItemView {
     this.attachScrollSync(this.originalPane, this.translationPane);
     this.attachScrollSync(this.translationPane, this.originalPane);
     this.applyLayout();
+    this.applyReaderStyle();
+    // Dismiss the Aa popover on outside clicks.
+    this.registerDomEvent(document, "mousedown", (evt: MouseEvent) => {
+      if (!this.readerSettingsEl) return;
+      const t = evt.target as HTMLElement | null;
+      if (t?.closest(".parallel-reader-readersettings")) return;
+      if (t?.closest('[data-pr-action="toggle-readersettings"]')) return;
+      this.closeReaderSettings();
+    });
 
     if (!this.file) {
       const active = this.app.workspace.getActiveFile();
@@ -125,6 +134,95 @@ export class BilingualView extends ItemView {
 
   private applyLayout(): void {
     this.bodyEl.toggleClass("is-vertical", this.layout === "vertical");
+  }
+
+  // ============ Reader appearance (WeChat-style) ============
+
+  private readerSettingsEl: HTMLElement | null = null;
+
+  private applyReaderStyle(): void {
+    const s = this.plugin.settings;
+    this.contentEl.style.setProperty("--pr-font-size", `${s.readerFontSize}px`);
+    this.contentEl.style.setProperty("--pr-line-height", String(s.readerLineHeight));
+    for (const t of ["paper", "sepia", "green", "night"] as const) {
+      this.contentEl.removeClass(`parallel-reader-theme-${t}`);
+    }
+    this.contentEl.addClass(`parallel-reader-theme-${s.readerTheme}`);
+  }
+
+  private closeReaderSettings(): void {
+    this.readerSettingsEl?.remove();
+    this.readerSettingsEl = null;
+  }
+
+  private toggleReaderSettings(): void {
+    if (this.readerSettingsEl) {
+      this.closeReaderSettings();
+      return;
+    }
+    const s = this.plugin.settings;
+    const pop = this.toolbarEl.createDiv({ cls: "parallel-reader-readersettings" });
+
+    // Font size row: A- 16 A+
+    const fontRow = pop.createDiv({ cls: "parallel-reader-rs-row" });
+    fontRow.createSpan({ cls: "parallel-reader-rs-label", text: L("Font size", "字体大小") });
+    const smaller = fontRow.createEl("button", { text: "A−", cls: "clickable-icon" });
+    const sizeLabel = fontRow.createSpan({ cls: "parallel-reader-rs-value", text: `${s.readerFontSize}` });
+    const larger = fontRow.createEl("button", { text: "A+", cls: "clickable-icon" });
+    const setSize = async (delta: number) => {
+      s.readerFontSize = Math.min(24, Math.max(12, s.readerFontSize + delta));
+      sizeLabel.setText(String(s.readerFontSize));
+      this.applyReaderStyle();
+      await this.plugin.saveSettings();
+    };
+    smaller.onclick = () => void setSize(-1);
+    larger.onclick = () => void setSize(1);
+
+    // Line height row: compact / normal / loose.
+    const lhRow = pop.createDiv({ cls: "parallel-reader-rs-row" });
+    lhRow.createSpan({ cls: "parallel-reader-rs-label", text: L("Line height", "行距") });
+    for (const [value, label] of [
+      ["1.5", L("Compact", "紧凑")],
+      ["1.7", L("Normal", "标准")],
+      ["2.0", L("Loose", "宽松")],
+    ] as const) {
+      const b = lhRow.createEl("button", {
+        text: label,
+        cls: s.readerLineHeight === parseFloat(value) ? "parallel-reader-rs-chip is-active" : "parallel-reader-rs-chip",
+      });
+      b.onclick = async () => {
+        s.readerLineHeight = parseFloat(value);
+        this.applyReaderStyle();
+        await this.plugin.saveSettings();
+        this.closeReaderSettings();
+        this.toggleReaderSettings(); // re-render active chip
+      };
+    }
+
+    // Theme row: paper / sepia / green / night swatches.
+    const themeRow = pop.createDiv({ cls: "parallel-reader-rs-row" });
+    themeRow.createSpan({ cls: "parallel-reader-rs-label", text: L("Theme", "主题") });
+    for (const [value, label, swatch] of [
+      ["paper", L("Paper", "纸张"), "var(--background-primary)"],
+      ["sepia", L("Sepia", "米黄"), "#f2ead3"],
+      ["green", L("Green", "护眼绿"), "#cfe8d0"],
+      ["night", L("Night", "夜间"), "#15171c"],
+    ] as const) {
+      const b = themeRow.createEl("button", {
+        cls: s.readerTheme === value ? "parallel-reader-rs-swatch is-active" : "parallel-reader-rs-swatch",
+        attr: { "aria-label": label, title: label },
+      });
+      b.style.background = swatch;
+      b.onclick = async () => {
+        s.readerTheme = value as typeof s.readerTheme;
+        this.applyReaderStyle();
+        await this.plugin.saveSettings();
+        this.closeReaderSettings();
+        this.toggleReaderSettings();
+      };
+    }
+
+    this.readerSettingsEl = pop;
   }
 
   private renderEmpty(): void {
@@ -225,6 +323,11 @@ export class BilingualView extends ItemView {
     iconBtn("file-output", L("Export bilingual document", "导出双语文档"), () => {
       if (this.file) this.plugin.openExportDialog(this.file);
     });
+
+    const aaBtn = tb.createEl("button", { cls: "clickable-icon", attr: { "data-pr-action": "toggle-readersettings" } });
+    aaBtn.setText("Aa");
+    aaBtn.setAttribute("aria-label", L("Font, spacing and theme", "字体、行距与主题"));
+    aaBtn.onclick = () => this.toggleReaderSettings();
 
     if (this.doc.hasPageMarkers) {
       const prev = tb.createEl("button", { text: "◀", cls: "clickable-icon" });
@@ -546,6 +649,11 @@ export class BilingualView extends ItemView {
   /** Public: jump to an original page number (used by the page-jump command). */
   jumpToPageNo(pageNo: number): void {
     this.gotoPageNo(pageNo);
+  }
+
+  /** Public: re-apply font/spacing/theme (settings changed elsewhere). */
+  applyReaderStylePublic(): void {
+    this.applyReaderStyle();
   }
 
   /** Jump when the source is a PDF opened next to this view (best effort). */

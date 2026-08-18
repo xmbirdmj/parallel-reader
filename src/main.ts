@@ -537,6 +537,14 @@ export class ParallelReaderPlugin extends Plugin {
     new ExportPickModal(this.app, this, file).open();
   }
 
+  /** Re-apply reader appearance to any open bilingual views (settings changed). */
+  refreshReaderStyles(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(BILINGUAL_VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof BilingualView) view.applyReaderStylePublic();
+    }
+  }
+
   openGlossaryFile(): void {
     const path = normalizePath(this.settings.glossaryPath);
     const existing = this.app.vault.getFileByPath(path);
