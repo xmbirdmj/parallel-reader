@@ -43,6 +43,10 @@ export class ParallelReaderPlugin extends Plugin {
   private statusBarItem: HTMLElement | null = null;
   /** Progress text for non-queue work (PDF import). */
   pdfProgressText: string | null = null;
+  /** Only one PDF import at a time — a second would double API cost. */
+  pdfImportActive = false;
+  /** Set by the "stop PDF import" command; checked between pages. */
+  pdfImportAbort = false;
 
   // ---- background queue state (accessed by the queue modal) ----
   queueFiles: TFile[] = [];
@@ -172,6 +176,19 @@ export class ParallelReaderPlugin extends Plugin {
       name: "Import PDF and translate",
       checkCallback: (checking) => {
         if (!checking) new PdfImportModal(this.app, this).open();
+        return true;
+      },
+    });
+
+    this.addCommand({
+      id: "stop-pdf-import",
+      name: "Stop PDF import",
+      checkCallback: (checking) => {
+        if (!this.pdfImportActive) return false;
+        if (!checking) {
+          this.pdfImportAbort = true;
+          new Notice("Stopping PDF import — nothing will be saved.", 6000);
+        }
         return true;
       },
     });
@@ -772,15 +789,35 @@ class PdfImportModal extends Modal {
               return;
             }
           }
+          if (this.plugin.pdfImportActive) {
+            new Notice("A PDF import is already running (one at a time — a second would double the cost). Use “Stop PDF import” to cancel it first.", 8000);
+            return;
+          }
           this.close();
+          this.plugin.pdfImportActive = true;
+          this.plugin.pdfImportAbort = false;
           new Notice(`Importing ${file.name} (${mode} mode)…`);
           this.plugin.pdfProgressText = `${file.basename}: starting…`;
           this.plugin.updateStatusBarPublic();
           try {
-            const result = await importPdf(this.app, this.plugin, file, mode, (page, total) => {
-              this.plugin.pdfProgressText = `${file.basename}: page ${page}/${total}`;
-              this.plugin.updateStatusBarPublic();
-            });
+            const result = await importPdf(
+              this.app,
+              this.plugin,
+              file,
+              mode,
+              (page, total) => {
+                this.plugin.pdfProgressText = `${file.basename}: page ${page}/${total}`;
+                this.plugin.updateStatusBarPublic();
+              },
+              async (pages, m) => {
+                if (m !== "vision") return true; // text mode spends nothing at import time
+                return await new Promise<boolean>((resolve) => {
+                  const est = new PdfEstimateModal(this.app, file.basename, pages, () => resolve(true), () => resolve(false));
+                  est.onClose = () => resolve(false);
+                  est.open();
+                });
+              }
+            );
             new Notice(`Imported to ${result.mdFile.path}.`);
             await this.plugin.activateBilingualView(result.mdFile);
             if (mode === "text") {
@@ -791,10 +828,72 @@ class PdfImportModal extends Modal {
             new Notice(`PDF import failed: ${(e as Error).message}`, 8000);
           } finally {
             this.plugin.pdfProgressText = null;
+            this.plugin.pdfImportActive = false;
             this.plugin.updateStatusBarPublic();
           }
         })
     );
+  }
+}
+
+/** Cost confirmation shown before a vision-mode PDF import spends anything. */
+class PdfEstimateModal extends Modal {
+  private decided = false;
+
+  constructor(
+    app: App,
+    bookName: string,
+    private readonly pages: number,
+    private readonly onStart: () => void,
+    private readonly onCancel: () => void
+  ) {
+    super(app);
+    this.bookName = bookName;
+  }
+
+  private bookName: string;
+
+  onOpen(): void {
+    this.titleEl.setText("Vision import — cost estimate");
+    const t = this.contentEl.createEl("table", { cls: "parallel-reader-estimate-table" });
+    const row = (k: string, v: string) => {
+      const tr = t.createEl("tr");
+      tr.createEl("td", { text: k });
+      tr.createEl("td", { text: v });
+    };
+    // Per page at scale 2: image ≈ 2k tokens, transcription + translation ≈ 2.5k output tokens.
+    const perPage = 4500;
+    const totalTokens = perPage * this.pages;
+    row("File", this.bookName);
+    row("Pages", String(this.pages));
+    row("Estimate per page", `≈ ${perPage.toLocaleString()} tokens (image + transcription + translation)`);
+    row("Estimated total", `≈ ${(totalTokens / 10000).toFixed(1)} 万 tokens`);
+    this.contentEl.createEl("p", {
+      cls: "parallel-reader-progress",
+      text: "Cost = tokens × your model's price (check the provider's pricing page). Cancel here and nothing is spent.",
+    });
+    new Setting(this.contentEl)
+      .addButton((b) =>
+        b.setButtonText("Start import").setCta().onClick(() => {
+          if (this.decided) return;
+          this.decided = true;
+          this.close();
+          this.onStart();
+        })
+      )
+      .addButton((b) =>
+        b.setButtonText("Cancel").onClick(() => {
+          if (this.decided) return;
+          this.decided = true;
+          this.close();
+          this.onCancel();
+        })
+      );
+  }
+
+  onClose(): void {
+    super.onClose();
+    if (!this.decided) this.onCancel();
   }
 }
 

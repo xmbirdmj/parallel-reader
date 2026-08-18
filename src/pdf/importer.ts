@@ -34,12 +34,18 @@ export async function importPdf(
   plugin: ParallelReaderPlugin,
   pdfFile: TFile,
   mode: PdfMode,
-  onProgress?: (page: number, total: number) => void
+  onProgress?: (page: number, total: number) => void,
+  /** Called before any LLM spend; return false to abort. */
+  confirm?: (pages: number, mode: PdfMode) => Promise<boolean>
 ): Promise<PdfImportResult> {
   ensureWorker();
   const data = await app.vault.readBinary(pdfFile);
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
   const total = pdf.numPages;
+
+  if (confirm && !(await confirm(total, mode))) {
+    throw new EngineError("Import cancelled before start.", undefined, false);
+  }
 
   const engine: TranslationEngine = plugin.getEngine();
   if (mode === "vision" && !engine.supportsVision()) {
@@ -55,6 +61,9 @@ export async function importPdf(
   // small pipeline below in vision mode).
   const visionTasks: { pageNo: number; base64: string }[] = [];
   for (let p = 1; p <= total; p++) {
+    if (plugin.pdfImportAbort) {
+      throw new EngineError("Import cancelled.", undefined, false);
+    }
     const page = await pdf.getPage(p);
     if (mode === "text") {
       originals.push(await extractPageText(page));
@@ -75,7 +84,7 @@ export async function importPdf(
     let cursor = 0;
     const workers = Array.from({ length: Math.max(1, plugin.settings.concurrency) }, async () => {
       while (cursor < visionTasks.length) {
-        if (fatalAbort) return;
+        if (fatalAbort || plugin.pdfImportAbort) return;
         const task = visionTasks[cursor++];
         try {
           results.set(
@@ -101,6 +110,9 @@ export async function importPdf(
     if (fatalAbort) {
       // Nothing saved — clean state; the user fixes config and re-runs.
       throw new EngineError(`Import aborted: ${fatalAbort}`, undefined, false);
+    }
+    if (plugin.pdfImportAbort) {
+      throw new EngineError("Import cancelled.", undefined, false);
     }
     if (errorCounts.size > 0) {
       const failedPages = [...errorCounts.values()].reduce((a, b) => a + b, 0);
