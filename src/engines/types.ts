@@ -68,3 +68,15 @@ export class EngineError extends Error {
     this.name = "EngineError";
   }
 }
+
+/**
+ * Fatal engine errors: wrong key, no balance/quota, no permission — retrying
+ * more pages just repeats the same failure (and the same notice).
+ */
+export function isFatalEngineError(e: unknown): boolean {
+  if (!(e instanceof EngineError)) return false;
+  if (!e.retryable) return true;
+  return /余额|balance|insufficient|quota|exceed|arrear|unauthorized|forbidden|invalid[ _-]?(api[ _-]?key)?|api[ _-]?key|权限|401|402|403/i.test(
+    e.message
+  );
+}

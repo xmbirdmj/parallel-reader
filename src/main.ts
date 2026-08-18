@@ -21,6 +21,7 @@ import { GeminiEngine } from "./engines/gemini";
 import { OpenAiCompatEngine } from "./engines/openai-compat";
 import type { TranslationEngine } from "./engines/types";
 import { DocumentTranslator, notifyDone, type BatchFailure, type TranslationPlan } from "./core/translator";
+import { EngineError } from "./engines/types";
 import { TranslationStore } from "./core/store";
 import { finalizeDoc, segment } from "./core/segmenter";
 import { resolvePageMarkerRegex } from "./core/presets";
@@ -255,6 +256,27 @@ export class ParallelReaderPlugin extends Plugin {
     return new DocumentTranslator(this.app, this.settings, this.getEngine(), this.getStoreManager());
   }
 
+  /**
+   * Send one tiny request to verify the configured engine. Returns a sample
+   * reply (or "reachable" for vision tests where a blank image yields no
+   * usable JSON). Throws with the provider's error on failure.
+   */
+  async testEngineConnection(vision: boolean): Promise<string> {
+    const engine = this.getEngine();
+    if (vision) {
+      const { preflightVision } = await import("./pdf/importer");
+      await preflightVision(engine);
+      return `Vision model reachable (${engine.id}, ${this.settings.visionModel || "main model"}).`;
+    }
+    const res = await engine.translate({
+      items: [{ index: 1, text: "The quick brown fox jumps over the lazy dog." }],
+      targetLang: "Simplified Chinese",
+    });
+    const reply = res.translations[1];
+    if (!reply) throw new EngineError("The engine accepted the request but returned no translation.", undefined, false);
+    return reply;
+  }
+
   getStoreManager(): TranslationStore {
     return new TranslationStore(this.app, this.settings.cacheFolder);
   }
@@ -386,15 +408,24 @@ export class ParallelReaderPlugin extends Plugin {
           ? (b: { pageNo: number | null }) => b.pageNo === filter.pageNo
           : undefined;
 
-      const failures = await this.getTranslator().run(plan, {
-        blockFilter,
-        shouldStop: () => this.queueStopRequested,
-        onProgress: (info) => {
-          this.queueProgress = `${file.basename}: ${info.doneBlocks}/${info.totalBlocks}`;
-          this.updateStatusBar();
-          this.refreshViewsFor(file.path);
-        },
-      });
+      let failures: BatchFailure[];
+      try {
+        failures = await this.getTranslator().run(plan, {
+          blockFilter,
+          shouldStop: () => this.queueStopRequested,
+          onProgress: (info) => {
+            this.queueProgress = `${file.basename}: ${info.doneBlocks}/${info.totalBlocks}`;
+            this.updateStatusBar();
+            this.refreshViewsFor(file.path);
+          },
+        });
+      } catch (e) {
+        // Fatal engine error (key/balance/quota): stop the queue, notify once.
+        this.queueFiles = [];
+        new Notice(`Translation stopped: ${(e as Error).message}`, 10000);
+        this.queueFailures.push({ file, indexes: plan.pending.map((b) => b.index), error: (e as Error).message });
+        continue;
+      }
       this.queueFailures.push(...failures);
       this.refreshViewsFor(file.path);
     }
@@ -732,6 +763,15 @@ class PdfImportModal extends Modal {
                 ? "text"
                 : (this.plugin.settings.pdfImportMode as PdfMode)
               : this.mode;
+          if (mode === "vision") {
+            // Pre-flight: fail once here instead of once per page mid-import.
+            try {
+              await this.plugin.testEngineConnection(true);
+            } catch (e) {
+              new Notice(`导入前检查未通过：${(e as Error).message}`, 10000);
+              return;
+            }
+          }
           this.close();
           new Notice(`Importing ${file.name} (${mode} mode)…`);
           this.plugin.pdfProgressText = `${file.basename}: starting…`;

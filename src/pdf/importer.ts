@@ -2,7 +2,7 @@ import { App, Notice, TFile, normalizePath } from "obsidian";
 import * as pdfjsLib from "pdfjs-dist/build/pdf.js";
 import workerSource from "pdfjs-dist/build/pdf.worker.js";
 import type { ParallelReaderPlugin } from "../main";
-import type { TranslationEngine } from "../engines/types";
+import { EngineError, isFatalEngineError, type TranslationEngine } from "../engines/types";
 import { glossaryPromptSection, loadGlossary } from "../core/glossary";
 import { sha256 } from "../util";
 import type { TranslationStoreData } from "../core/types";
@@ -66,21 +66,48 @@ export async function importPdf(
   }
 
   if (mode === "vision") {
+    // Pre-flight: one tiny request before rendering 88 pages. Fatal errors
+    // (no balance / wrong key / model not covered) abort with a single notice.
+    await preflightVision(engine);
     const results = new Map<number, { original: string; translation: string }>();
+    let fatalAbort: string | null = null;
+    const errorCounts = new Map<string, number>();
     let cursor = 0;
     const workers = Array.from({ length: Math.max(1, plugin.settings.concurrency) }, async () => {
       while (cursor < visionTasks.length) {
+        if (fatalAbort) return;
         const task = visionTasks[cursor++];
         try {
-          results.set(task.pageNo, await engine.visionTranslatePage(task.base64, task.pageNo, glossarySection || undefined));
+          results.set(
+            task.pageNo,
+            await engine.visionTranslatePage(task.base64, task.pageNo, glossarySection || undefined)
+          );
         } catch (e) {
-          new Notice(`Page ${task.pageNo} failed: ${(e as Error).message}`, 6000);
-          results.set(task.pageNo, { original: `> [!warning] Page ${task.pageNo}: transcription failed — check the original PDF.`, translation: "" });
+          const msg = (e as Error).message ?? String(e);
+          if (isFatalEngineError(e) || isFatalEngineError(new EngineError(msg, undefined, true))) {
+            fatalAbort = msg;
+            return;
+          }
+          errorCounts.set(msg, (errorCounts.get(msg) ?? 0) + 1);
+          results.set(task.pageNo, {
+            original: `> [!warning] Page ${task.pageNo}: transcription failed — click to retry. (${msg})`,
+            translation: "",
+          });
         }
         onProgress?.(task.pageNo, total);
       }
     });
     await Promise.all(workers);
+    if (fatalAbort) {
+      // Nothing saved — clean state; the user fixes config and re-runs.
+      throw new EngineError(`Import aborted: ${fatalAbort}`, undefined, false);
+    }
+    if (errorCounts.size > 0) {
+      const failedPages = [...errorCounts.values()].reduce((a, b) => a + b, 0);
+      const top = [...errorCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)
+        .map(([msg, n]) => `${n}× ${msg.slice(0, 60)}`).join("; ");
+      new Notice(`${failedPages} page(s) failed — ${top}. Retry them from the bilingual view after import.`, 10000);
+    }
     for (let p = 1; p <= total; p++) {
       const r = results.get(p);
       originals.push(r?.original ?? "");
@@ -208,6 +235,26 @@ export async function retryPdfPage(
     await storeManager.save(mdFile, store);
   }
   return true;
+}
+
+/** 1×1 transparent PNG for cheap engine reachability tests. */
+const TINY_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+/**
+ * One tiny vision request before a big import. Throws a fatal EngineError
+ * when the key/balance/model is unusable; malformed replies to a blank image
+ * still count as "reachable" (the request was accepted and billed normally).
+ */
+export async function preflightVision(engine: TranslationEngine): Promise<void> {
+  try {
+    await engine.visionTranslatePage(TINY_PNG, 0);
+  } catch (e) {
+    if (isFatalEngineError(e) || isFatalEngineError(new EngineError((e as Error).message, undefined, true))) {
+      throw new EngineError(`Vision model check failed: ${(e as Error).message}`, undefined, false);
+    }
+    // Reachable but the blank-image reply was not usable JSON — fine.
+  }
 }
 
 /** Extract a page's text layer with line and paragraph reconstruction. */

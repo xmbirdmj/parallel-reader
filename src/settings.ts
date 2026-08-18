@@ -201,6 +201,40 @@ export class ParallelReaderSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         })
     );
+
+    new Setting(el)
+      .setName("Test model")
+      .setDesc("Send one tiny translation request to verify provider, key and model.")
+      .addButton((b) =>
+        b.setButtonText("Test").onClick(async () => {
+          b.setDisabled(true).setButtonText("Testing…");
+          try {
+            const reply = await this.plugin.testEngineConnection(false);
+            new Notice(`Model OK — replied: ${reply.slice(0, 80)}`);
+          } catch (e) {
+            new Notice(`Model test failed: ${(e as Error).message}`, 10000);
+          } finally {
+            b.setDisabled(false).setButtonText("Test");
+          }
+        })
+      );
+
+    new Setting(el)
+      .setName("Test vision model")
+      .setDesc("Verify the vision model used for PDF visual import (sends one blank-image request).")
+      .addButton((b) =>
+        b.setButtonText("Test").onClick(async () => {
+          b.setDisabled(true).setButtonText("Testing…");
+          try {
+            const reply = await this.plugin.testEngineConnection(true);
+            new Notice(reply);
+          } catch (e) {
+            new Notice(`Vision test failed: ${(e as Error).message}`, 10000);
+          } finally {
+            b.setDisabled(false).setButtonText("Test");
+          }
+        })
+      );
   }
 
   private renderQueueSection(el: HTMLElement): void {

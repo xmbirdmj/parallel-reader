@@ -1,7 +1,7 @@
 import { App, Notice, TFile } from "obsidian";
 import type { ParallelReaderSettings } from "../settings";
 import type { TranslationEngine } from "../engines/types";
-import { EngineError } from "../engines/types";
+import { EngineError, isFatalEngineError } from "../engines/types";
 import { unmaskText, validatePlaceholders, maskText } from "./masker";
 import { glossaryPromptSection, loadGlossary, validateLeaveTerms, type Glossary } from "./glossary";
 import { finalizeDoc, segment } from "./segmenter";
@@ -102,12 +102,13 @@ export class DocumentTranslator {
     const total = batches.reduce((n, b) => n + b.length, 0);
     let done = 0;
     let cursor = 0;
+    let fatalAbort: string | null = null;
     // Batches never cross page boundaries, so trailing context is tracked per page.
     const ctxByPage = new Map<number | null, string>();
 
     const worker = async (): Promise<void> => {
       for (;;) {
-        if (opts.shouldStop?.()) return;
+        if (opts.shouldStop?.() || fatalAbort) return;
         const i = cursor++;
         if (i >= batches.length) return;
         const batch = batches[i];
@@ -115,6 +116,12 @@ export class DocumentTranslator {
         try {
           ctxByPage.set(pageKey, await this.translateBatch(plan, batch, ctxByPage.get(pageKey) ?? ""));
         } catch (e) {
+          if (isFatalEngineError(e)) {
+            // Key/balance/quota problem: stop every worker instead of burning
+            // retries on the remaining batches.
+            fatalAbort = (e as Error).message;
+            return;
+          }
           const err =
             e instanceof EngineError ? e : new EngineError((e as Error).message ?? String(e), undefined, false);
           failures.push({ file: plan.file, indexes: batch.map((b) => b.index), error: err.message });
@@ -144,6 +151,9 @@ export class DocumentTranslator {
 
     const concurrency = Math.max(1, Math.min(this.settings.concurrency, batches.length));
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
+    if (fatalAbort && failures.length === 0) {
+      throw new EngineError(fatalAbort, undefined, false);
+    }
     return failures;
   }
 
