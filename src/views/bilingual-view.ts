@@ -284,8 +284,8 @@ export class BilingualView extends ItemView {
       return;
     }
 
-    const iconBtn = (icon: string, tooltip: string, onClick: () => void) => {
-      const b = tb.createEl("button", { cls: "clickable-icon" });
+    const iconBtn = (icon: string, tooltip: string, onClick: () => void, active = false) => {
+      const b = tb.createEl("button", { cls: active ? "clickable-icon is-active" : "clickable-icon" });
       setIcon(b, icon);
       b.setAttribute("aria-label", tooltip);
       b.onclick = onClick;
@@ -297,28 +297,62 @@ export class BilingualView extends ItemView {
       L("Toggle side-by-side / stacked", "切换左右/上下分栏"),
       () => {
         this.layout = this.layout === "horizontal" ? "vertical" : "horizontal";
+        new Notice(
+          this.layout === "horizontal"
+            ? L("Layout: side by side", "分栏：左右")
+            : L("Layout: stacked", "分栏：上下")
+        );
         this.applyLayout();
         this.renderToolbar();
-      }
+      },
+      this.layout === "vertical"
     );
 
-    iconBtn("book-open", L("Pane", "栏位") + `: ${this.paneMode}`, () => {
-      const order: PaneMode[] = ["both", "original", "translation"];
-      this.paneMode = order[(order.indexOf(this.paneMode) + 1) % order.length];
-      this.applyPaneMode();
-      this.renderToolbar();
-    });
+    const paneLabel = (m: PaneMode) =>
+      m === "both" ? L("Both panes", "双语对照") : m === "original" ? L("Original only", "仅原文") : L("Translation only", "仅译文");
+    iconBtn(
+      "book-open",
+      L("Pane", "栏位") + `: ${paneLabel(this.paneMode)}`,
+      () => {
+        const order: PaneMode[] = ["both", "original", "translation"];
+        this.paneMode = order[(order.indexOf(this.paneMode) + 1) % order.length];
+        new Notice(`${L("Pane", "栏位")}: ${paneLabel(this.paneMode)}`);
+        this.applyPaneMode();
+        this.renderToolbar();
+      },
+      this.paneMode !== "both"
+    );
 
-    iconBtn("file-text", L("Toggle paged mode", "切换翻页模式"), () => {
-      this.pagedMode = !this.pagedMode;
-      this.renderAll();
-      this.renderToolbar();
-    });
+    iconBtn(
+      "file-text",
+      L("Toggle paged mode", "切换翻页模式"),
+      () => {
+        this.pagedMode = !this.pagedMode;
+        new Notice(
+          this.pagedMode
+            ? L("Paged mode: on (one page at a time)", "翻页模式：开（一次一页）")
+            : L("Paged mode: off (continuous scroll)", "翻页模式：关（连续滚动）")
+        );
+        this.renderAll();
+        this.renderToolbar();
+      },
+      this.pagedMode
+    );
 
-    iconBtn(this.syncLocked ? "link" : "unlink", L(`Scroll sync: ${this.syncLocked ? "on" : "off"}`, `同步滚动：${this.syncLocked ? "开" : "关"}`), () => {
-      this.syncLocked = !this.syncLocked;
-      this.renderToolbar();
-    });
+    iconBtn(
+      this.syncLocked ? "link" : "unlink",
+      L(`Scroll sync: ${this.syncLocked ? "on" : "off"}`, `同步滚动：${this.syncLocked ? "开" : "关"}`),
+      () => {
+        this.syncLocked = !this.syncLocked;
+        new Notice(
+          this.syncLocked
+            ? L("Scroll sync: on", "同步滚动：开")
+            : L("Scroll sync: off", "同步滚动：关")
+        );
+        this.renderToolbar();
+      },
+      !this.syncLocked
+    );
 
     iconBtn("file-output", L("Export bilingual document", "导出双语文档"), () => {
       if (this.file) this.plugin.openExportDialog(this.file);
