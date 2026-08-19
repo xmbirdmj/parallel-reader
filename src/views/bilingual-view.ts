@@ -590,10 +590,16 @@ export class BilingualView extends ItemView {
       targetEl = target.blocks.find((b) => b.getAttribute("data-index") === idx);
     }
     if (!targetEl) return;
+    // Mirror how far the source has scrolled into its current block, scaled
+    // by the target block's height, so both panes read the same spot instead
+    // of the target snapping flush to the top.
+    const srcCut = source.el.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    const ratio = el.offsetHeight > 0 ? targetEl.offsetHeight / el.offsetHeight : 1;
     target.programmaticScroll = true;
     targetEl.scrollIntoView({ block: "start", behavior: "auto" });
+    if (srcCut > 0) target.el.scrollTop += srcCut * ratio;
     // Fallback clear in case no scroll event fires (element already in view).
-    setTimeout(() => {
+    window.setTimeout(() => {
       target.programmaticScroll = false;
     }, 200);
   }, 60);
@@ -604,7 +610,7 @@ export class BilingualView extends ItemView {
     let best: HTMLElement | null = null;
     for (const el of pane.blocks) {
       const r = el.getBoundingClientRect();
-      if (r.top - containerTop <= 120) best = el;
+      if (r.top - containerTop <= 32) best = el;
       else break;
     }
     return best;
