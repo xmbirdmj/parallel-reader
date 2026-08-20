@@ -1,7 +1,7 @@
 {
   "id": "pagesync-translate",
   "name": "PageSync Translate",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "1.8.0",
   "description": "Translate books and papers into Chinese with page-aligned bilingual side-by-side reading, formula-safe LaTeX handling, and glossary control.",
   "author": "xmbirdmj",
